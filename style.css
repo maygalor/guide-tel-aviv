@@ -192,6 +192,13 @@ h1 {
   white-space: pre-line;
 }
 
+.plan-hint,
+.answer.is-welcome .answer-text {
+  color: var(--navy);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
 .answer.is-loading .answer-text {
   color: var(--muted);
 }
@@ -238,8 +245,6 @@ h1 {
 
 .plan-hint {
   margin-top: 18px;
-  color: var(--navy);
-  font-weight: 600;
 }
 
 .plan-actions {

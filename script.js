@@ -634,6 +634,7 @@
     $("answerQuestion").hidden = !question;
     $("answerText").textContent = text;
     $("answer").classList.toggle("is-loading", loading);
+    $("answer").classList.toggle("is-welcome", !question); // משפט הפתיחה, לפני השאלה הראשונה
   }
 
   async function submitQuestion(event) {
