@@ -18,6 +18,22 @@
     { id: "jaffa-clock-tower", name: "מגדל השעון ביפו", english: "Jaffa Clock Tower", short: "מגדל השעון", category: "culture", lat: 32.0556, lng: 34.7566, kids: true, description: "מגדל מהתקופה העות'מאנית, נקודת פתיחה טובה לסיור ביפו." }
   ];
 
+  // האיורים שעל הבולים, בגודל 40 על 52. צבע הרקע מגיע מהקטגוריה
+  const STAMP_ART = {
+    "tel-aviv-port": '<path d="M20 8v26" stroke="#fff" stroke-width="2"/><path d="M22 10l11 20H22z" fill="#fff"/><path d="M18 15L9 30h9z" fill="#ffc928"/><path d="M6 33h28l-5 8H11z" fill="#14305c"/><path d="M0 42q5-3 10 0t10 0 10 0 10 0v10H0z" fill="#fff"/>',
+    "sarona-market": '<path d="M0 43h40v9H0z" fill="#14305c"/><path d="M8 26h21v17H8z" fill="#fff"/><path d="M4 27l14.500-14L33 27z" fill="#14305c"/><path d="M15.500 43v-8a3 3 0 0 1 6 0v8zM10.500 31h3v4h-3zM23.500 31h3v4h-3z" fill="#14305c"/><path d="M34 36v7" stroke="#fff" stroke-width="2"/><circle cx="34" cy="32" r="5" fill="#ffc928"/>',
+    "carmel-market": '<path d="M4 7h32v7a4 4 0 0 1-8 0 4 4 0 0 1-8 0 4 4 0 0 1-8 0 4 4 0 0 1-8 0z" fill="#fff"/><path d="M12 7h8v7a4 4 0 0 1-8 0zM28 7h8v7a4 4 0 0 1-8 0z" fill="#14305c"/><circle cx="13" cy="29" r="5" fill="#ffc928"/><circle cx="21" cy="26" r="5.500" fill="#fff"/><circle cx="28.500" cy="29" r="4.500" fill="#ffc928"/><path d="M6 31h28v14H6z" fill="#fff"/><path d="M6 35.500h28M6 40.500h28" stroke="#14305c" stroke-width="1.500"/>',
+    "levinsky-market": '<path d="M20 8v11M14.500 13.500h11M16 9.500l8 8M24 9.500l-8 8" stroke="#fff" stroke-width="2.500" stroke-linecap="round"/><circle cx="20" cy="13.500" r="2.200" fill="#14305c"/><path d="M4 33q7.500-17 15 0z" fill="#ffc928"/><path d="M21 33q7.500-17 15 0z" fill="#fff"/><path d="M3 33h17l-2 12H5zM20 33h17l-2 12H22z" fill="#14305c"/>',
+    "metzitzim-beach": '<path d="M0 42q20-5 40 0v10H0z" fill="#ffc928"/><path d="M19 12v30" stroke="#fff" stroke-width="2"/><path d="M4 26a15 15 0 0 1 30 0z" fill="#fff"/><path d="M14 26q0-11 5-15 5 4 5 15z" fill="#ffc928"/><path d="M27 36h8l-1.500 7h-5z" fill="#14305c"/>',
+    "gordon-beach": '<path d="M0 43q20-4 40 0v9H0z" fill="#ffc928"/><circle cx="26" cy="14" r="7.500" fill="#fff"/><path d="M19 12q8 0 9.500 9M24 7q0 7.500 9.300 8" fill="none" stroke="#14305c" stroke-width="1.400"/><path d="M5 27h30M5 32h30M5 37h30M11 27v10M17 27v10M23 27v10M29 27v10" stroke="#fff" stroke-width="1.200"/><path d="M5 24v20M35 24v20" stroke="#14305c" stroke-width="2.500"/>',
+    "frishman-beach": '<path d="M0 42q20-5 40 0v10H0z" fill="#ffc928"/><path d="M14 7c6 9 6 27 3 37h-6C8 34 8 16 14 7z" fill="#fff"/><path d="M14 11v32" stroke="#c8372d" stroke-width="2"/><path d="M28 13c5 8 5 22 2.500 31h-5C23 35 23 21 28 13z" fill="#14305c"/><path d="M24.500 27h7" stroke="#ffc928" stroke-width="2.500"/>',
+    "jerusalem-beach": '<path d="M9 30a11 11 0 0 1 22 0z" fill="#ffc928"/><path d="M20 9v6M7 15l4 4M33 15l-4 4M2.500 27h4M37.500 27h-4" stroke="#ffc928" stroke-width="2.500" stroke-linecap="round"/><path d="M4 34h32M9 39.500h22M14 45h12" stroke="#fff" stroke-width="2.800" stroke-linecap="round"/>',
+    "tel-aviv-museum": '<path d="M4 43V23l13-11 19 7v24z" fill="#fff"/><path d="M21 30l15-11v13z" fill="#ffc928"/><path d="M4 23l17 7 15-11M17 12l4 18-4 13M21 30l15 13M4 43l17-13" fill="none" stroke="#14305c" stroke-width="1.500"/><path d="M0 43h40v9H0z" fill="#14305c"/>',
+    "habima-theatre": '<path d="M6 23h28v20H6z" fill="#fff"/><path d="M4 23q16-13 32 0z" fill="#ffc928"/><path d="M11 26v17M16.500 26v17M23.500 26v17M29 26v17" stroke="#14305c" stroke-width="2.200"/><path d="M3 43h34v3H3zM0 46h40v6H0z" fill="#14305c"/>',
+    "eretz-israel-museum": '<path d="M15 13Q6 13 7 24M25 13q9 0 8 11" fill="none" stroke="#fff" stroke-width="2.200"/><path d="M15 8h10v3h-2v4q9 5 9 14 0 9-8 15h-8q-8-6-8-15 0-9 9-14v-4h-2z" fill="#fff"/><path d="M8.300 26h23.400l.3 5.500H8z" fill="#ffc928"/><path d="M9.500 37l3.500-3 3.500 3 3.500-3 3.500 3 3.500-3 3.500 3" fill="none" stroke="#14305c" stroke-width="1.500"/>',
+    "jaffa-clock-tower": '<path d="M20 4l7 7H13z" fill="#ffc928"/><path d="M15 11h10v8H15zM12 21h16v22H12z" fill="#fff"/><path d="M9.500 18.500h21v3h-21zM17.500 43v-4a2.500 2.500 0 0 1 5 0v4zM0 43h40v9H0zM18.500 13h3v4h-3z" fill="#14305c"/><circle cx="20" cy="29" r="5.500" fill="#14305c"/><path d="M20 25.500V29h3" fill="none" stroke="#ffc928" stroke-width="1.500"/>'
+  };
+
   const CATEGORY_NAMES = { food: "אוכל", beach: "חופים", culture: "תרבות" };
   const STORAGE = { maps: "tlv-guide-maps-key", gemini: "tlv-guide-gemini-key" };
   const TEL_AVIV = { lat: 32.0806, lng: 34.7760 };
@@ -56,6 +72,7 @@
     map: null,
     infoWindow: null,
     routeLine: null,
+    routeFrame: 0,
     mapRejected: false,
     markers: new Map(),   // placeId -> { marker, sign, number }
     listItems: new Map(), // placeId -> { item, button, details }
@@ -190,6 +207,32 @@
     return place.kids ? "מתאים לילדים" : "פחות מתאים לילדים";
   }
 
+  // בול עם איור של המקום. העטיפה מחזיקה את הצל, כי הבול עצמו חתוך בקצוות
+  function createStamp(place) {
+    const wrap = createElement("span", "stamp-wrap " + place.category);
+    const stamp = createElement("span", "stamp");
+    stamp.innerHTML = '<svg viewBox="0 0 40 52" aria-hidden="true">' + STAMP_ART[place.id] + "</svg>";
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.append(stamp);
+    return wrap;
+  }
+
+  // חותמת דואר עם התאריך של היום. overStamp: העיגול ליד הבול, ורק הגלים עוברים עליו
+  function createPostmark(overStamp) {
+    const today = new Date();
+    const date = today.getDate() + "." + (today.getMonth() + 1);
+    const [center, waves] = overStamp ? [68, 0] : [24, 46];
+    const mark = createElement("span", "postmark");
+    mark.setAttribute("aria-hidden", "true");
+    mark.innerHTML =
+      '<svg viewBox="0 0 92 48" fill="none" stroke="currentColor" stroke-width="1.600">' +
+      '<circle cx="' + center + '" cy="24" r="21.500"/><circle cx="' + center + '" cy="24" r="18" stroke-width=".8"/>' +
+      '<path transform="translate(' + waves + ')" d="M1 14q5.500-4 11 0t11 0 11 0 11 0M1 21q5.500-4 11 0t11 0 11 0 10 0M1 28q5.500-4 11 0t11 0 11 0 10 0M1 35q5.500-4 11 0t11 0 11 0 11 0"/>' +
+      '<g fill="currentColor" stroke="none" font-family="Arial, sans-serif" font-weight="700" text-anchor="middle">' +
+      '<text x="' + center + '" y="22" font-size="8.500">תל אביב</text><text x="' + center + '" y="33" font-size="9.500">' + date + "</text></g></svg>";
+    return mark;
+  }
+
   function buildList() {
     for (const place of PLACES) {
       const item = document.createElement("li");
@@ -202,7 +245,13 @@
       const details = createElement("span", "place-details", place.description + " " + kidsText(place) + ".");
       details.hidden = true;
 
-      button.append(createElement("span", "place-name", place.name), english, details);
+      button.append(
+        createStamp(place),
+        createElement("span", "place-name", place.name),
+        english,
+        details,
+        createPostmark()
+      );
       button.addEventListener("click", () => selectPlace(place.id));
       item.append(button);
       $("places").append(item);
@@ -248,13 +297,41 @@
       }
       if (!visible && place.id === state.selectedId) clearSelection();
     }
-    if (state.routeLine) {
-      state.routeLine.setPath((stops || []).map((stop) => {
-        const place = findPlace(stop.placeId);
-        return { lat: place.lat, lng: place.lng };
-      }));
-    }
+    cancelAnimationFrame(state.routeFrame);
+    if (state.routeLine) state.routeLine.setPath(routePoints());
     paintSelection();
+  }
+
+  function routePoints() {
+    return (currentStops() || []).map((stop) => {
+      const place = findPlace(stop.placeId);
+      return { lat: place.lat, lng: place.lng };
+    });
+  }
+
+  // מצייר את הקו בהדרגה, מעצירה לעצירה
+  function drawRoute() {
+    if (!state.routeLine || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const points = routePoints();
+    const legs = points.length - 1;
+    const line = state.routeLine;
+    let start = 0;
+    const step = (now) => {
+      start = start || now;
+      const progress = Math.min((now - start) / (legs * 450), 1) * legs;
+      const done = Math.floor(progress);
+      const path = points.slice(0, done + 1);
+      if (done < legs) {
+        const [from, to] = [points[done], points[done + 1]];
+        const part = progress - done;
+        path.push({ lat: from.lat + (to.lat - from.lat) * part, lng: from.lng + (to.lng - from.lng) * part });
+        state.routeFrame = requestAnimationFrame(step);
+      }
+      line.setPath(path);
+    };
+    cancelAnimationFrame(state.routeFrame);
+    line.setPath(points.slice(0, 1));
+    state.routeFrame = requestAnimationFrame(step);
   }
 
   function clearSelection() {
@@ -387,6 +464,7 @@
       state.mapRejected = true;
       state.map = null;
       state.infoWindow = null;
+      cancelAnimationFrame(state.routeFrame);
       state.routeLine = null;
       state.markers.clear();
       paintSelection();
@@ -809,10 +887,17 @@
   }
 
   const PLAN_FILE_STYLE = [
-    "body{max-width:640px;margin:0 auto;padding:24px 20px;color:#1d2a3f;font:16px/1.5 'Segoe UI','Arial Hebrew',Arial,sans-serif}",
-    "h1,h2,h3{color:#14305c;line-height:1.25}h1{margin:0 0 8px;font-size:28px}h2{margin:28px 0 8px;padding-top:16px;border-top:3px solid #ffc928;font-size:21px}h3{margin:0;font-size:17px}",
-    "ol{margin:0;padding:0;list-style:none}li{padding:12px 0;border-bottom:1px solid #d5dde8;break-inside:avoid}p{margin:2px 0}",
-    ".time,.note{color:#56647a}a{color:#2563c9}"
+    "*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}",
+    "body{max-width:680px;margin:0 auto;padding:24px 16px;color:#1d2a3f;background:#eef4f8;font:16px/1.5 'Segoe UI','Arial Hebrew',Arial,sans-serif}",
+    "h1,h2{color:#14305c;font-family:'Suez One','Segoe UI',Arial,serif;font-weight:400;line-height:1.25;margin:0}h1{padding:14px 8px 8px;font-size:30px}h2{font-size:23px}h3{margin:0;color:#14305c;font-size:17px}p{margin:2px 0}",
+    ".cover{padding:8px;background:#fff;border-radius:6px}.cover svg{display:block;width:100%;height:auto}",
+    ".postcard{margin:22px 0;padding:18px 18px 6px;border:8px solid transparent;border-radius:6px;background:linear-gradient(#fff 0 0) padding-box,repeating-linear-gradient(-45deg,#c8372d 0 9px,#fff 9px 18px,#2563c9 18px 27px,#fff 27px 36px) border-box}",
+    ".top{display:flex;justify-content:space-between;gap:12px;min-height:72px}.corner{position:relative;flex:none;padding-right:54px}.corner .postmark{position:absolute;top:8px;right:0}",
+    ".food{--tone:#c8372d}.beach{--tone:#0b7f85}.culture{--tone:#2563c9}",
+    ".stamp-wrap,.stamp,.stamp svg,.postmark,.postmark svg{display:block}.stamp-wrap{width:48px}.stamp{width:48px;height:60px;padding:4px;background:#fff;outline:1.5px dashed #8593a8}.stamp svg{width:40px;height:52px;background:var(--tone)}.postmark{width:92px;height:48px;color:#14305c;transform:rotate(-9deg)}",
+    "ol{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:48px 1fr;gap:14px;padding:14px 0;border-top:1px solid #d5dde8;break-inside:avoid}",
+    ".time,.note{color:#56647a}.note{text-align:center}a{color:#2563c9}",
+    "@media print{body{padding:0;background:#fff}}"
   ].join("");
 
   // בונה עמוד אחד עם כל הימים, שנפתח בכל דפדפן ואפשר להדפיס
@@ -828,8 +913,14 @@
     const style = file.createElement("style");
     style.textContent = PLAN_FILE_STYLE;
     file.head.prepend(charset, viewport);
-    file.head.append(style);
-    file.body.append(createElement("h1", "", "המסלול שלנו בתל אביב"));
+    const font = file.createElement("link");
+    font.rel = "stylesheet";
+    font.href = "https://fonts.googleapis.com/css2?family=Suez+One&display=swap";
+    file.head.append(font, style);
+    const cover = createElement("header", "cover");
+    cover.innerHTML = '<svg viewBox="0 0 480 150" aria-hidden="true">' + $("tlvArt").innerHTML + "</svg>";
+    cover.append(createElement("h1", "", "המסלול שלנו בתל אביב"));
+    file.body.append(cover);
 
     state.plan.forEach(({ title, stops }, dayIndex) => {
       const list = document.createElement("ol");
@@ -841,17 +932,25 @@
         time.append(range);
         const link = createElement("a", "", "פתיחה ב-Google Maps");
         link.href = "https://www.google.com/maps/search/?api=1&query=" + place.lat + "," + place.lng;
-        const item = document.createElement("li");
-        item.append(
+        const text = document.createElement("div");
+        text.append(
           time,
           createElement("h3", "", (index + 1) + ". " + place.name),
           createElement("p", "", stop.reason),
           createElement("p", "", kidsText(place)),
           link
         );
+        const item = document.createElement("li");
+        item.append(createStamp(place), text);
         list.append(item);
       });
-      file.body.append(createElement("h2", "", "יום " + (dayIndex + 1) + (title ? ": " + title : "")), list);
+      const top = createElement("div", "top");
+      const corner = createElement("div", "corner");
+      corner.append(createStamp(findPlace(stops[0].placeId)), createPostmark(true));
+      top.append(createElement("h2", "", "יום " + (dayIndex + 1) + (title ? ": " + title : "")), corner);
+      const card = createElement("section", "postcard");
+      card.append(top, list);
+      file.body.append(card);
     });
     file.body.append(createElement("p", "note", "כדאי לבדוק שעות פתיחה לפני שיוצאים."));
     return "<!DOCTYPE html>\n" + file.documentElement.outerHTML;
@@ -885,8 +984,8 @@
       button.setAttribute("aria-pressed", String(index === day));
     });
     const { title, stops } = state.plan[day];
-    $("planDayTitle").textContent = title;
-    $("planDayTitle").hidden = !title;
+    $("planDayTitle").textContent = title || "יום " + (day + 1) + " בתל אביב";
+    $("planStamp").replaceChildren(createStamp(findPlace(stops[0].placeId)), createPostmark(true));
     $("stops").replaceChildren(...stops.map((stop, index) => {
       const place = findPlace(stop.placeId);
       const button = createElement("button", "stop " + place.category);
@@ -909,6 +1008,7 @@
     }));
     refreshPlaces();
     fitPlaces(stops.map((stop) => findPlace(stop.placeId)));
+    drawRoute();
   }
 
   /* ---------- הפעלה ---------- */

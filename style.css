@@ -4,7 +4,7 @@
   --ink: #1d2a3f;
   --muted: #56647a;
   --line: #d5dde8;
-  --panel: #f7f9fc;
+  --panel: #eef4f8;
   --white: #ffffff;
   --food: #c8372d;
   --beach: #0b7f85;
@@ -12,6 +12,8 @@
   --selected: #ffc928;
   --error: #a9261d;
   --radius: 10px;
+  --display: "Suez One", "Segoe UI", "Arial Hebrew", Arial, serif;
+  --airmail: repeating-linear-gradient(-45deg, var(--food) 0 9px, var(--white) 9px 18px, var(--culture) 18px 27px, var(--white) 27px 36px);
 }
 
 * {
@@ -111,10 +113,35 @@ button {
 
 /* ---------- כותרת ---------- */
 
+.art-source {
+  position: absolute;
+}
+
+.art {
+  display: block;
+  width: 100%;
+}
+
+.masthead {
+  padding: 8px;
+  background: var(--white);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(12 33 70 / 14%);
+}
+
+.masthead .art {
+  height: 116px;
+}
+
+.masthead-text {
+  padding: 14px 8px 8px;
+}
+
 h1 {
   color: var(--navy);
+  font-family: var(--display);
   font-size: 1.75rem;
-  font-weight: 700;
+  font-weight: 400;
   line-height: 1.2;
   text-wrap: balance;
 }
@@ -122,6 +149,52 @@ h1 {
 .intro {
   margin-top: 6px;
   color: var(--muted);
+}
+
+/* ---------- בולים וחותמות ---------- */
+
+/* 48 על 60: כפולות של 6, כדי שהשיניים של הבול יצאו שלמות */
+.stamp {
+  display: block;
+  width: 48px;
+  height: 60px;
+  padding: 4px;
+  background: var(--white);
+  -webkit-mask:
+    linear-gradient(#000 0 0) center / calc(100% - 5px) calc(100% - 5px) no-repeat,
+    radial-gradient(circle, transparent 1.8px, #000 2.1px) -3px -3px / 6px 6px;
+  mask:
+    linear-gradient(#000 0 0) center / calc(100% - 5px) calc(100% - 5px) no-repeat,
+    radial-gradient(circle, transparent 1.8px, #000 2.1px) -3px -3px / 6px 6px;
+}
+
+.stamp svg {
+  display: block;
+  width: 40px;
+  height: 52px;
+  background: var(--tone);
+}
+
+.postmark {
+  display: block;
+  width: 92px;
+  height: 48px;
+  color: var(--navy);
+  pointer-events: none;
+  transform: rotate(-9deg);
+}
+
+.postmark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes stamp-down {
+  from {
+    opacity: 0;
+    transform: rotate(-20deg) scale(1.7);
+  }
 }
 
 /* ---------- כפתורים ---------- */
@@ -343,6 +416,8 @@ h1 {
 
 .plan h2 {
   color: var(--navy);
+  font-family: var(--display);
+  font-weight: 400;
   font-size: 1.25rem;
   line-height: 1.3;
 }
@@ -372,8 +447,49 @@ h1 {
   background: var(--navy);
 }
 
-.plan-day-title {
-  font-weight: 600;
+.postcard {
+  padding: 14px 14px 4px;
+  background:
+    linear-gradient(var(--white) 0 0) padding-box,
+    var(--airmail) border-box;
+  border: 7px solid transparent;
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(12 33 70 / 14%);
+}
+
+.postcard-top {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-height: 72px;
+}
+
+.postcard-title {
+  padding-top: 4px;
+  color: var(--navy);
+  font-family: var(--display);
+  font-size: 1.375rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.postcard-stamp {
+  position: relative;
+  flex: none;
+  padding-right: 54px;
+}
+
+/* הבול לבן על כרטיס לבן, אז מסמנים את קצהו בצל עדין */
+.postcard-stamp .stamp-wrap {
+  display: block;
+  filter: drop-shadow(0 0 1.5px rgb(12 33 70 / 55%));
+}
+
+.postcard-stamp .postmark {
+  position: absolute;
+  top: 8px;
+  right: 0;
 }
 
 .stops {
@@ -499,12 +615,14 @@ h1 {
 }
 
 .place {
+  position: relative;
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
-  column-gap: 12px;
-  align-items: baseline;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 14px;
+  align-content: center;
   width: 100%;
-  padding: 10px 8px;
+  min-height: 78px;
+  padding: 8px;
   color: var(--ink);
   text-align: right;
   background: none;
@@ -517,20 +635,36 @@ h1 {
   outline-color: var(--navy);
 }
 
-.place::before {
-  width: 12px;
-  height: 12px;
-  content: "";
-  background: var(--tone);
-  border-radius: 3px;
-}
-
 .place > span {
   grid-column: 2;
 }
 
+.place > .stamp-wrap {
+  grid-row: 1 / span 4;
+  grid-column: 1;
+  align-self: center;
+  filter: drop-shadow(0 1px 1.5px rgb(12 33 70 / 35%));
+}
+
+.place > .postmark {
+  position: absolute;
+  top: 15px;
+  left: 6px;
+  display: none;
+}
+
+.place.is-selected > .postmark {
+  display: block;
+  animation: stamp-down 220ms ease-in;
+}
+
+.place > .place-name {
+  align-self: end;
+}
+
 .place-name {
   color: var(--navy);
+  font-size: 1.0625rem;
   font-weight: 600;
 }
 
@@ -607,8 +741,8 @@ h1 {
 
 .info-title {
   color: var(--navy);
-  font-size: 17px;
-  font-weight: 700;
+  font-family: var(--display);
+  font-size: 18px;
 }
 
 .info {
@@ -662,14 +796,15 @@ h1 {
   max-width: 520px;
   margin: auto;
   overflow: hidden;
-  background: var(--white);
-  border-radius: 18px;
+  background:
+    linear-gradient(var(--white) 0 0) padding-box,
+    var(--airmail) border-box;
+  border: 9px solid transparent;
+  border-radius: 10px;
   box-shadow: 0 12px 40px rgb(12 33 70 / 18%);
 }
 
 .setup-art {
-  display: block;
-  width: 100%;
   height: 150px;
 }
 
@@ -682,6 +817,8 @@ h1 {
 
 .setup h2 {
   color: var(--navy);
+  font-family: var(--display);
+  font-weight: 400;
   font-size: 2.125rem;
   line-height: 1.15;
 }
@@ -746,6 +883,18 @@ h1 {
     border-left: 0;
   }
 
+  .masthead {
+    padding: 6px;
+  }
+
+  .masthead .art {
+    height: 78px;
+  }
+
+  .masthead-text {
+    padding: 10px 6px 6px;
+  }
+
   h1 {
     font-size: 1.375rem;
   }
@@ -769,5 +918,11 @@ h1 {
 
   .setup-form {
     padding: 20px 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place.is-selected > .postmark {
+    animation: none;
   }
 }
