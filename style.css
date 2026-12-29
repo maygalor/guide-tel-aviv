@@ -323,6 +323,57 @@ h1 {
   border-right: 5px solid var(--selected);
 }
 
+/* ---------- זיהוי מתמונה ---------- */
+
+.photo-button {
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.photo-card {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 4px 14px;
+  align-items: start;
+  margin-top: 12px;
+  padding: 10px 10px 6px;
+  background: var(--white);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgb(12 33 70 / 14%);
+}
+
+.photo-card img {
+  display: block;
+  width: 112px;
+  height: 112px;
+  object-fit: cover;
+  background: var(--line);
+  border-radius: 3px;
+}
+
+.photo-card p {
+  overflow-wrap: anywhere;
+}
+
+.photo-title {
+  color: var(--navy);
+  font-family: var(--display);
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.photo-confidence {
+  margin-top: 4px;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.photo-card .link-button {
+  grid-column: 1 / -1;
+  justify-self: center;
+}
+
 /* ---------- תכנון טיול ---------- */
 
 .plan-hint {
@@ -720,6 +771,17 @@ h1 {
   border-top: 7px solid var(--tone);
   border-bottom: 0;
   transform: translateX(-50%);
+}
+
+.sign.photo {
+  --tone: var(--navy);
+  max-width: 180px;
+}
+
+.sign.photo .sign-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .sign-number {

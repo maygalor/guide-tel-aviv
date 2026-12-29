@@ -44,8 +44,12 @@
   const MAIN_MODEL = { name: "gemini-3.8-flash", thinking: { thinkingLevel: "LOW" } };
   const BACKUP_MODEL = { name: "gemini-3.5-flash-lite" };
   const CHAT_TIMEOUTS = { main: 15000, backup: 30000 };
+  const PHOTO_TIMEOUTS = { main: 30000, backup: 40000 };
+  const PHOTO_MAX_SIZE = 1280;     // מקטינים תמונות גדולות לפני השליחה
+  const PHOTO_MIN_CONFIDENCE = 60; // מתחת לזה מעדיפים להגיד שלא זיהינו
   const PLAN_TIMEOUTS = { main: 30000, backup: 40000 }; // מסלול ארוך יותר לכתיבה
   const MAP_TIMEOUT = 20000;
+  const PHOTO_ID = "photo"; // מסמן שהמקום הנבחר הגיע מתמונה
   const MAX_HISTORY = 20; // 10 שאלות ו-10 תשובות
 
   const TEXT = {
@@ -58,6 +62,9 @@
     offline: "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.",
     timeout: "המדריך לא ענה בזמן. נסו לשאול שוב בעוד רגע.",
     unclear: "המדריך לא הצליח לבחור מקום מהרשימה. נסו לנסח את השאלה אחרת.",
+    photoUnreadable: "לא הצלחנו לפתוח את הקובץ. בחרו תמונה מסוג JPG או PNG.",
+    photoUnclear: "הזיהוי לא הצליח הפעם. נסו שוב או בחרו תמונה אחרת.",
+    photoUnknown: "אני מעדיף לא לנחש. נסו תמונה עם שלט, מבנה בולט או זווית רחבה יותר.",
     saveFailed: "לא הצלחנו לשמור את הקובץ. נסו שוב או פתחו את האתר בדפדפן אחר.",
     planUnclear: "המדריך לא הצליח לבנות מסלול שלם. נסו שוב, או שנו מעט את הבקשה.",
     emptyQuestion: "כתבו קודם שאלה למדריך."
@@ -81,6 +88,8 @@
     plan: null,           // [{ title, stops: [{ placeId, start, end, reason }] }]
     planDay: 0,
     planOpen: false,
+    photo: null,          // { placeId, name, description, confidence, position }
+    photoMarker: null,    // סמן למקום שזוהה בתמונה ואינו ברשימה
     setupOpener: null
   };
 
@@ -297,6 +306,7 @@
       }
       if (!visible && place.id === state.selectedId) clearSelection();
     }
+    if (state.photoMarker) state.photoMarker.marker.map = state.planOpen ? null : state.map;
     cancelAnimationFrame(state.routeFrame);
     if (state.routeLine) state.routeLine.setPath(routePoints());
     paintSelection();
@@ -340,6 +350,11 @@
   }
 
   function paintSelection() {
+    if (state.photoMarker) {
+      const selected = state.selectedId === PHOTO_ID;
+      state.photoMarker.sign.classList.toggle("is-selected", selected);
+      state.photoMarker.marker.zIndex = selected ? 1000 : null;
+    }
     for (const place of PLACES) {
       const selected = place.id === state.selectedId;
       const { button, details } = state.listItems.get(place.id);
@@ -382,20 +397,22 @@
 
   function showOnMap(place) {
     if (!state.map) return; // אם המפה עוד נטענת, המקום ייפתח כשתהיה מוכנה
+    const marker = state.markers.get(place.id).marker;
+    openInfo({ lat: place.lat, lng: place.lng }, marker, place.name, place.description, kidsText(place));
+  }
+
+  function openInfo(position, marker, name, description, extra) {
     // במסלול לא מתקרבים, כדי שהקו והעצירות האחרות יישארו על המסך
     if (!state.planOpen && state.map.getZoom() < 15) state.map.setZoom(15);
-    state.map.panTo({ lat: place.lat, lng: place.lng });
+    state.map.panTo(position);
 
-    const title = createElement("div", "info-title", place.name);
+    const title = createElement("div", "info-title", name);
     title.dir = "rtl";
     const content = createElement("div", "info");
     content.dir = "rtl";
-    content.append(
-      createElement("p", "", place.description),
-      createElement("p", "info-kids", kidsText(place))
-    );
-    state.infoWindow.setOptions({ headerContent: title, content: content, ariaLabel: place.name });
-    state.infoWindow.open({ map: state.map, anchor: state.markers.get(place.id).marker, shouldFocus: false });
+    content.append(createElement("p", "", description), createElement("p", "info-kids", extra));
+    state.infoWindow.setOptions({ headerContent: title, content: content, ariaLabel: name });
+    state.infoWindow.open({ map: state.map, anchor: marker, shouldFocus: false });
   }
 
   /* ---------- המפה ---------- */
@@ -467,6 +484,7 @@
       cancelAnimationFrame(state.routeFrame);
       state.routeLine = null;
       state.markers.clear();
+      state.photoMarker = null;
       paintSelection();
       showMapMessage("המפתח למפה נדחה, ולכן המפה לא מוצגת.", "החלפת מפתח למפה", openSetupFromButton);
       rejectKey("maps", TEXT.mapsRejected);
@@ -560,7 +578,8 @@
     refreshPlaces();
     if (state.planOpen) fitPlaces(currentStops().map((stop) => findPlace(stop.placeId)));
     else showOverview();
-    if (state.selectedId) selectPlace(state.selectedId);
+    if (state.selectedId === PHOTO_ID) showPhotoPlace();
+    else if (state.selectedId) selectPlace(state.selectedId);
   }
 
   /* ---------- הצ'אט עם Gemini ---------- */
@@ -588,6 +607,9 @@
     const planLines = state.plan
       ? ["המסלול שכבר נבנה למשתמש. אפשר להתייחס אליו, אבל כדי לשנות אותו המשתמש צריך ללחוץ על \"תכנון טיול\":", JSON.stringify(state.plan)]
       : [];
+    const photoLines = state.photo
+      ? ["המשתמש העלה תמונה, והמקום שזוהה בה הוא: " + state.photo.name + ". " + state.photo.description]
+      : [];
     return [
       "אתה מדריך טיולים ידידותי בתל אביב.",
       "בכל תשובה בחר מקום אחד בלבד מהרשימה שלמטה, המתאים ביותר לשאלה ולמה שנאמר קודם בשיחה.",
@@ -597,7 +619,8 @@
       '{"placeId": "מזהה מהרשימה", "answer": "תשובה בעברית, עד שלושה משפטים קצרים, בלי עיצוב"}',
       "רשימת המקומות:",
       describePlaces(),
-      ...planLines
+      ...planLines,
+      ...photoLines
     ].join("\n");
   }
 
@@ -753,7 +776,7 @@
 
   function setBusy(busy) {
     state.busy = busy;
-    for (const id of ["askButton", "planSubmit", "planToggle"]) $(id).disabled = busy;
+    for (const id of ["askButton", "planSubmit", "planToggle", "photoButton"]) $(id).disabled = busy;
   }
 
   function reportGeminiError(error, element) {
@@ -765,6 +788,167 @@
     } else {
       if (!error.type) console.error(error);
       showError(element, TEXT[error.type] || "משהו השתבש. נסו שוב.");
+    }
+  }
+
+  /* ---------- זיהוי מתמונה ---------- */
+
+  // מקטין את התמונה והופך אותה ל-JPEG. כך גם פרטים נסתרים, כמו מיקום הצילום, לא נשלחים
+  async function preparePhoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const scale = Math.min(1, PHOTO_MAX_SIZE / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.85);
+    } catch (error) {
+      throw chatError("photoUnreadable");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function buildPhotoInstructions() {
+    return [
+      "אתה מזהה מקומות בתל אביב-יפו לפי תמונה.",
+      "קבע recognized: true רק אם יש בתמונה פרטים שמזהים מקום מסוים, כמו שלט, מבנה מוכר או נוף ייחודי.",
+      "אל תנחש. אם זה חוף, רחוב או בניין שיכול להיות בכמה מקומות, אם המקום אינו בתל אביב-יפו, או אם אין בתמונה מקום, קבע recognized: false.",
+      "אל תזהה אנשים ואל תתאר אותם.",
+      "confidence הוא מספר שלם מ-0 עד 100: כמה אתה בטוח בזיהוי. היה זהיר ואל תגזים.",
+      "אם המקום נמצא ברשימה שלמטה, החזר את ה-placeId שלו. אחרת החזר placeId ריק, ואת הקואורדינטות של המקום ב-lat וב-lng. אם אינך יודע אותן, החזר null.",
+      "description: בדיוק שני משפטים קצרים בעברית על המקום, רק עובדות שאתה בטוח בהן.",
+      "אם לא זיהית, כתוב ב-reason משפט קצר בעברית שמסביר למה.",
+      "החזר רק JSON, בלי טקסט לפניו או אחריו, במבנה:",
+      '{"recognized": true, "placeId": "", "name": "שם המקום בעברית", "lat": 32.08, "lng": 34.77, "confidence": 85, "description": "שני משפטים", "reason": ""}',
+      "רשימת המקומות:",
+      describePlaces()
+    ].join("\n");
+  }
+
+  function parsePhoto(text) {
+    for (const value of extractObjects(text)) {
+      if (typeof value.recognized !== "boolean") continue;
+      const confidence = typeof value.confidence === "number" ? Math.round(value.confidence) : 0;
+      if (!value.recognized || confidence < PHOTO_MIN_CONFIDENCE) {
+        return { recognized: false, reason: value.recognized ? "" : cleanText(value.reason) };
+      }
+      const place = findPlace(cleanText(value.placeId));
+      const name = place ? place.name : cleanText(value.name);
+      const description = cleanText(value.description);
+      if (!name || !description) continue;
+
+      const { lat, lng } = place || value;
+      const inCity = typeof lat === "number" && typeof lng === "number" &&
+        lat >= CITY_BOUNDS.south && lat <= CITY_BOUNDS.north &&
+        lng >= CITY_BOUNDS.west && lng <= CITY_BOUNDS.east;
+      return {
+        recognized: true,
+        placeId: place ? place.id : "",
+        name,
+        description,
+        confidence: Math.min(confidence, 100),
+        position: inCity ? { lat, lng } : null
+      };
+    }
+    return null;
+  }
+
+  function forgetPhotoPlace() {
+    if (state.selectedId === PHOTO_ID) clearSelection();
+    if (state.photoMarker) state.photoMarker.marker.map = null;
+    state.photoMarker = null;
+    state.photo = null;
+  }
+
+  function removePhoto() {
+    forgetPhotoPlace();
+    $("photoCard").hidden = true;
+    $("photoPreview").removeAttribute("src");
+    showError($("photoError"), "");
+    $("photoButton").focus();
+  }
+
+  function showPhotoCard(title, text, confidence) {
+    $("photoTitle").textContent = title;
+    $("photoText").textContent = text;
+    $("photoConfidence").textContent = confidence || "";
+    $("photoConfidence").hidden = !confidence;
+    $("photoCard").hidden = false;
+    $("photoCard").scrollIntoView({ block: "nearest" });
+  }
+
+  // מקום שאינו ברשימה מקבל סמן משלו
+  function showPhotoPlace() {
+    const { name, description, position } = state.photo;
+    if (state.planOpen) closePlan();
+    state.selectedId = PHOTO_ID;
+    if (state.map && !state.photoMarker) {
+      const sign = createElement("div", "sign photo");
+      sign.dir = "rtl";
+      sign.append(createElement("span", "sign-label", name));
+      const marker = new google.maps.marker.AdvancedMarkerElement({
+        map: state.map,
+        position: position,
+        title: name,
+        gmpClickable: true
+      });
+      marker.append(sign);
+      marker.addEventListener("gmp-click", showPhotoPlace);
+      state.photoMarker = { marker, sign };
+    }
+    paintSelection();
+    if (state.map) openInfo(position, state.photoMarker.marker, name, description, "המיקום משוער");
+  }
+
+  async function identifyPhoto() {
+    const file = $("photoInput").files[0];
+    $("photoInput").value = ""; // כדי שאפשר יהיה לבחור שוב את אותה תמונה
+    if (!file || state.busy) return;
+
+    forgetPhotoPlace();
+    clearSelection(); // שהמקום הקודם לא ייראה כמו התשובה
+    paintSelection();
+    $("photoCard").hidden = true;
+    showError($("photoError"), "");
+    setBusy(true);
+    try {
+      const photo = await preparePhoto(file);
+      $("photoPreview").src = photo;
+      showPhotoCard("מזהים את המקום…", "התמונה נשלחת ל-Gemini לזיהוי.");
+
+      const contents = [{
+        role: "user",
+        parts: [
+          { inlineData: { mimeType: "image/jpeg", data: photo.split(",")[1] } },
+          { text: "איפה זה בתל אביב?" }
+        ]
+      }];
+      const result = parsePhoto(await callGemini(buildPhotoInstructions(), contents, PHOTO_TIMEOUTS));
+      if (!result) throw chatError("photoUnclear");
+
+      if (!result.recognized) {
+        showPhotoCard("לא זיהיתי את המקום", [result.reason, TEXT.photoUnknown].filter(Boolean).join(" "));
+        return;
+      }
+      state.photo = result;
+      let confidence = "בטוח ב-" + result.confidence + "%";
+      if (!result.placeId) confidence += result.position ? ". המיקום על המפה משוער." : ". אין לי מיקום מדויק למפה.";
+      showPhotoCard(result.name, result.description, confidence);
+      if (result.placeId) selectPlace(result.placeId);
+      else if (result.position) showPhotoPlace();
+    } catch (error) {
+      if (error.type !== "photoUnreadable") showPhotoCard("הזיהוי לא הושלם", "אפשר לבחור את התמונה שוב.");
+      reportGeminiError(error, $("photoError"));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -1021,6 +1205,9 @@
     if (button) setFilter(button.dataset.filter);
   });
   $("askForm").addEventListener("submit", submitQuestion);
+  $("photoButton").addEventListener("click", () => $("photoInput").click());
+  $("photoInput").addEventListener("change", identifyPhoto);
+  $("photoRemove").addEventListener("click", removePhoto);
   $("planToggle").addEventListener("click", () => togglePlanForm($("planForm").hidden));
   $("planForm").addEventListener("submit", submitPlan);
   $("planSave").addEventListener("click", savePlan);

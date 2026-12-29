@@ -57,6 +57,22 @@
         </form>
         <p class="error" id="chatError" role="alert" hidden></p>
 
+        <button class="btn btn-outline photo-button" id="photoButton" type="button">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+          זיהוי מתמונה
+        </button>
+        <input id="photoInput" type="file" accept="image/*" hidden>
+        <p class="error" id="photoError" role="alert" hidden></p>
+        <div class="photo-card" id="photoCard" hidden>
+          <img id="photoPreview" alt="התמונה שבחרתם">
+          <div aria-live="polite">
+            <p class="photo-title" id="photoTitle"></p>
+            <p id="photoText"></p>
+            <p class="photo-confidence" id="photoConfidence" hidden></p>
+          </div>
+          <button class="link-button" id="photoRemove" type="button">הסרת התמונה</button>
+        </div>
+
         <p class="plan-hint">רוצים שנעזור לכם לתכנן לוח זמנים למספר ימים? לחצו כאן</p>
         <div class="plan-actions">
           <button class="btn btn-outline" id="planToggle" type="button" aria-expanded="false" aria-controls="planForm">תכנון טיול</button>
@@ -94,7 +110,7 @@
       </section>
 
       <div class="notice" id="chatMissing" hidden>
-        <p>חסר המפתח לצ'אט, ולכן אי אפשר עדיין לשאול את המדריך או לתכנן טיול.</p>
+        <p>חסר המפתח לצ'אט, ולכן אי אפשר עדיין לשאול את המדריך, לתכנן טיול או לזהות מקום מתמונה.</p>
         <button class="btn" type="button" data-open-setup>הוספת מפתח לצ'אט</button>
       </div>
 
