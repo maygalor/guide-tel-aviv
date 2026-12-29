@@ -6,8 +6,8 @@
   const PLACES = [
     { id: "tel-aviv-port", name: "נמל תל אביב", english: "Tel Aviv Port", short: "הנמל", category: "food", lat: 32.0965, lng: 34.7733, kids: true, description: "טיילת עץ רחבה על הים, עם מסעדות, בתי קפה וחנויות." },
     { id: "sarona-market", name: "שרונה מרקט", english: "Sarona Market", short: "שרונה", category: "food", lat: 32.0715, lng: 34.7868, kids: true, description: "שוק אוכל מקורה וממוזג, ליד בתי המושבה הטמפלרית המשופצים." },
-    { id: "carmel-market", name: "שוק הכרמל", english: "Carmel Market", short: "שוק הכרמל", category: "food", lat: 32.0687, lng: 34.7690, kids: true, description: "השוק הגדול והצבעוני של העיר, עם פירות, מאפים ואוכל רחוב." },
-    { id: "levinsky-market", name: "שוק לוינסקי", english: "Levinsky Market", short: "לוינסקי", category: "food", lat: 32.0602, lng: 34.7726, kids: false, description: "רחוב של תבלינים, פיצוחים ומעדניות ותיקות ליד שכונת פלורנטין." },
+    { id: "carmel-market", closedOnShabbat: true, name: "שוק הכרמל", english: "Carmel Market", short: "שוק הכרמל", category: "food", lat: 32.0687, lng: 34.7690, kids: true, description: "השוק הגדול והצבעוני של העיר, עם פירות, מאפים ואוכל רחוב." },
+    { id: "levinsky-market", closedOnShabbat: true, name: "שוק לוינסקי", english: "Levinsky Market", short: "לוינסקי", category: "food", lat: 32.0602, lng: 34.7726, kids: false, description: "רחוב של תבלינים, פיצוחים ומעדניות ותיקות ליד שכונת פלורנטין." },
     { id: "metzitzim-beach", name: "חוף מציצים", english: "Metzitzim Beach", short: "מציצים", category: "beach", lat: 32.0936, lng: 34.7710, kids: true, description: "חוף משפחתי ונעים, כמה צעדים מנמל תל אביב." },
     { id: "gordon-beach", name: "חוף גורדון", english: "Gordon Beach", short: "גורדון", category: "beach", lat: 32.0828, lng: 34.7675, kids: true, description: "חוף מרכזי ותוסס, מוכר במגרשי הכדורעף שעל החול." },
     { id: "frishman-beach", name: "חוף פרישמן", english: "Frishman Beach", short: "פרישמן", category: "beach", lat: 32.0803, lng: 34.7669, kids: true, description: "חוף רחב במרכז הטיילת, קרוב לבתי מלון ולבתי קפה." },
@@ -47,6 +47,9 @@
   const PHOTO_TIMEOUTS = { main: 30000, backup: 40000 };
   const PHOTO_MAX_SIZE = 1280;     // מקטינים תמונות גדולות לפני השליחה
   const PHOTO_MIN_CONFIDENCE = 60; // מתחת לזה מעדיפים להגיד שלא זיהינו
+  const SPEECH_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
+  const SPEECH_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts"];
+  const SPEECH_TIMEOUT = 20000;
   const PLAN_TIMEOUTS = { main: 30000, backup: 40000 }; // מסלול ארוך יותר לכתיבה
   const MAP_TIMEOUT = 20000;
   const PHOTO_ID = "photo"; // מסמן שהמקום הנבחר הגיע מתמונה
@@ -65,6 +68,12 @@
     photoUnreadable: "לא הצלחנו לפתוח את הקובץ. בחרו תמונה מסוג JPG או PNG.",
     photoUnclear: "הזיהוי לא הצליח הפעם. נסו שוב או בחרו תמונה אחרת.",
     photoUnknown: "אני מעדיף לא לנחש. נסו תמונה עם שלט, מבנה בולט או זווית רחבה יותר.",
+    micUnsupported: "הדפדפן הזה לא תומך בשאלה בקול. נסו ב-Chrome או ב-Edge, או כתבו את השאלה.",
+    micBlocked: "אין אישור להשתמש במיקרופון. לחצו על הסמל שליד כתובת האתר, אשרו את המיקרופון ונסו שוב.",
+    micMissing: "לא מצאנו מיקרופון. בדקו שהוא מחובר ונסו שוב.",
+    micSilent: "לא שמעתי שאלה. לחצו על המיקרופון ונסו שוב.",
+    micFailed: "ההקשבה לא הצליחה. בדקו את החיבור לאינטרנט ונסו שוב, או כתבו את השאלה.",
+    speechFailed: "התשובה כתובה למעלה, אבל לא הצלחנו להקריא אותה הפעם.",
     saveFailed: "לא הצלחנו לשמור את הקובץ. נסו שוב או פתחו את האתר בדפדפן אחר.",
     planUnclear: "המדריך לא הצליח לבנות מסלול שלם. נסו שוב, או שנו מעט את הבקשה.",
     emptyQuestion: "כתבו קודם שאלה למדריך."
@@ -152,6 +161,7 @@
   function openSetup(opener) {
     const setup = $("setup");
     if (!setup.hidden) return; // כבר פתוח: לא מוחקים מה שהוקלד
+    stopVoice();
     clearSetupErrors();
     state.setupOpener = opener || null;
     $("mapsKey").value = state.keys.maps;
@@ -582,6 +592,169 @@
     else if (state.selectedId) selectPlace(state.selectedId);
   }
 
+  /* ---------- מזג אוויר, ים, שבת וחגים ---------- */
+
+  const FORECAST_URL = "https://api.open-meteo.com/v1/forecast?latitude=32.08&longitude=34.77&timezone=Asia%2FJerusalem&forecast_days=16" +
+    "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset";
+  const SEA_URL = "https://marine-api.open-meteo.com/v1/marine?latitude=32.08&longitude=34.74&timezone=Asia%2FJerusalem&forecast_days=8" +
+    "&current=sea_surface_temperature&daily=wave_height_max";
+  const HOLIDAYS_URL = "https://www.hebcal.com/hebcal?v=1&cfg=json&maj=on&min=off&mod=off&nx=off&c=on&M=on&i=on&lg=he&geo=geonameid&geonameid=293397";
+  const WEEKDAYS = ["ראשון", "שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת"];
+  const calendar = { weather: {}, waves: {}, holy: {}, now: null, seaTemperature: null };
+
+  // תאריך ושעה לפי שעון ישראל, גם אם המכשיר במדינה אחרת
+  function israelNow() {
+    const text = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" });
+    return { date: text.slice(0, 10), time: text.slice(11, 16) };
+  }
+
+  function addDays(date, count) {
+    const day = new Date(date + "T12:00:00Z");
+    day.setUTCDate(day.getUTCDate() + count);
+    return day.toISOString().slice(0, 10);
+  }
+
+  function weekday(date) {
+    return new Date(date + "T12:00:00Z").getUTCDay();
+  }
+
+  function dateText(date) {
+    const day = weekday(date);
+    return (day === 6 ? "שבת" : "יום " + WEEKDAYS[day]) + ", " + Number(date.slice(8)) + "." + Number(date.slice(5, 7));
+  }
+
+  function skyText(code) {
+    if (code === 0) return "בהיר";
+    if (code <= 2) return "מעונן חלקית";
+    if (code === 3) return "מעונן";
+    if (code <= 48) return "ערפל";
+    if (code <= 57) return "טפטוף";
+    if (code <= 67) return "גשם";
+    if (code <= 77) return "שלג";
+    if (code <= 82) return "ממטרים";
+    if (code <= 86) return "שלג";
+    return "סופת רעמים";
+  }
+
+  async function getJson(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error(url.split("?")[0] + " " + response.status);
+      return await response.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function loadForecast() {
+    const { current, daily } = await getJson(FORECAST_URL);
+    calendar.now = { temperature: Math.round(current.temperature_2m), sky: skyText(current.weather_code) };
+    daily.time.forEach((date, i) => {
+      if (daily.temperature_2m_max[i] === null) return;
+      calendar.weather[date] = {
+        sky: skyText(daily.weather_code[i]),
+        max: Math.round(daily.temperature_2m_max[i]),
+        min: Math.round(daily.temperature_2m_min[i]),
+        rain: daily.precipitation_probability_max[i],
+        sunset: daily.sunset[i].slice(11, 16)
+      };
+    });
+  }
+
+  async function loadSea() {
+    const { current, daily } = await getJson(SEA_URL);
+    calendar.seaTemperature = Math.round(current.sea_surface_temperature);
+    daily.time.forEach((date, i) => {
+      if (daily.wave_height_max[i] !== null) calendar.waves[date] = daily.wave_height_max[i].toFixed(1);
+    });
+  }
+
+  async function loadHolidays(start, end) {
+    const { items } = await getJson(HOLIDAYS_URL + "&start=" + start + "&end=" + end);
+    for (const item of items) {
+      const date = item.date.slice(0, 10);
+      const day = calendar.holy[date] = calendar.holy[date] || {};
+      if (item.category === "candles") day.starts = item.date.slice(11, 16);
+      if (item.category === "havdalah") day.ends = item.date.slice(11, 16);
+      if (item.category === "holiday" && item.yomtov) day.name = item.hebrew;
+    }
+  }
+
+  // כל שירות עומד בפני עצמו: אם אחד לא עונה, השאר ממשיכים
+  async function settle(...jobs) {
+    for (const result of await Promise.allSettled(jobs)) {
+      if (result.status === "rejected") console.warn(result.reason);
+    }
+  }
+
+  // שבת וערב שבת ידועים גם בלי השירות. השעות מגיעות ממנו
+  function holyDay(date) {
+    const day = calendar.holy[date] || {};
+    const name = day.name || (weekday(date) === 6 ? "שבת" : "");
+    return { name, eve: !name && (Boolean(day.starts) || weekday(date) === 5), starts: day.starts || "", ends: day.ends || "" };
+  }
+
+  function weatherText(date) {
+    const day = calendar.weather[date];
+    if (!day) return "";
+    const parts = [day.sky, day.min + "° עד " + day.max + "°"];
+    if (day.rain !== null) parts.push("סיכוי לגשם " + day.rain + "%");
+    if (calendar.waves[date]) parts.push("גלים עד " + calendar.waves[date] + " מ׳");
+    parts.push("שקיעה " + day.sunset);
+    return parts.join(" · ");
+  }
+
+  function holyText(date) {
+    const { name, eve, starts, ends } = holyDay(date);
+    if (name) return name + (ends ? (name === "שבת" ? ", יוצאת ב-" : ", יוצא ב-") + ends : "");
+    if (eve) return (weekday(date) === 5 ? "ערב שבת" : "ערב חג") + (starts ? ", כניסה ב-" + starts : "");
+    return "";
+  }
+
+  function holyWarning(date) {
+    const { name, eve } = holyDay(date);
+    if (/כיפור|כפור/.test(name)) return name + ": כמעט הכול סגור, ואין תחבורה ציבורית.";
+    if (name) return holyText(date) + ". שוק הכרמל ושוק לוינסקי סגורים, וגם מקומות אחרים עשויים להיות סגורים.";
+    if (eve) return holyText(date) + ". מקומות רבים נסגרים מוקדם.";
+    return "";
+  }
+
+  function describeDay(date) {
+    return dateText(date) + " (" + date + "): " + (weatherText(date) || "אין עדיין תחזית לתאריך הזה") +
+      (holyText(date) ? ". " + holyText(date) : "");
+  }
+
+  // האם המקום סגור בגלל שבת או חג, לפי שעת הסיום של הביקור
+  function isClosed(place, date, time) {
+    if (!place.closedOnShabbat) return false;
+    const { name, eve, starts } = holyDay(date);
+    return Boolean(name) || (eve && time > (starts || "15:00"));
+  }
+
+  function showToday() {
+    const { date } = israelNow();
+    const weather = calendar.weather[date];
+    const parts = [];
+    if (calendar.now) parts.push("עכשיו " + calendar.now.temperature + "°, " + calendar.now.sky);
+    if (calendar.seaTemperature !== null) parts.push("הים " + calendar.seaTemperature + "°");
+    if (calendar.waves[date]) parts.push("גלים עד " + calendar.waves[date] + " מ׳");
+    if (weather) parts.push("שקיעה " + weather.sunset);
+    $("todayWeather").textContent = parts.join(" · ");
+    $("todayHoly").textContent = holyText(date);
+    $("today").hidden = !parts.length && !holyText(date);
+  }
+
+  let calendarReady = null;
+  function loadCalendar() {
+    const { date, time } = israelNow();
+    $("planDate").min = date;
+    $("planDate").max = addDays(date, 365);
+    $("planDate").value = time < "15:00" ? date : addDays(date, 1);
+    calendarReady = settle(loadForecast(), loadSea(), loadHolidays(date, addDays(date, 15))).then(showToday);
+  }
+
   /* ---------- הצ'אט עם Gemini ---------- */
 
   function chatError(type) {
@@ -598,12 +771,14 @@
       category: CATEGORY_NAMES[place.category],
       description: place.description,
       goodForKids: place.kids,
+      closedOnShabbatAndHolidays: Boolean(place.closedOnShabbat),
       lat: place.lat,
       lng: place.lng
     })));
   }
 
   function buildInstructions() {
+    const now = israelNow();
     const planLines = state.plan
       ? ["המסלול שכבר נבנה למשתמש. אפשר להתייחס אליו, אבל כדי לשנות אותו המשתמש צריך ללחוץ על \"תכנון טיול\":", JSON.stringify(state.plan)]
       : [];
@@ -614,7 +789,10 @@
       "אתה מדריך טיולים ידידותי בתל אביב.",
       "בכל תשובה בחר מקום אחד בלבד מהרשימה שלמטה, המתאים ביותר לשאלה ולמה שנאמר קודם בשיחה.",
       "אל תמליץ על מקום שאינו ברשימה. אם אין התאמה מלאה, בחר את המקום הקרוב ביותר לבקשה ואמור זאת.",
-      "אין לך מידע חי. אל תמציא מזג אוויר, מחירים, אירועים או שעות פתיחה.",
+      "אל תמציא מחירים, אירועים או שעות פתיחה. על מזג אוויר, ים, שבת וחגים ענה רק לפי הנתונים האלה:",
+      "עכשיו: " + dateText(now.date) + ", " + now.time + (calendar.now ? ", " + calendar.now.temperature + "°, " + calendar.now.sky : ""),
+      ...[0, 1, 2, 3, 4, 5, 6].map((count) => describeDay(addDays(now.date, count))),
+      "אם יורד גשם או הים גבוה, אל תשלח לחוף. אל תשלח למקום שסגור בשבת בזמן שבת או חג.",
       "החזר רק JSON, בלי טקסט לפניו או אחריו, במבנה:",
       '{"placeId": "מזהה מהרשימה", "answer": "תשובה בעברית, עד שלושה משפטים קצרים, בלי עיצוב"}',
       "רשימת המקומות:",
@@ -743,25 +921,31 @@
     $("answer").classList.toggle("is-welcome", !question); // משפט הפתיחה, לפני השאלה הראשונה
   }
 
-  async function submitQuestion(event) {
+  function submitQuestion(event) {
     event.preventDefault();
     if (state.busy) return;
+    stopVoice();
 
-    const input = $("question");
-    const question = input.value.trim();
-    showError($("chatError"), "");
+    const question = $("question").value.trim();
     if (!question) {
       showError($("chatError"), TEXT.emptyQuestion);
-      input.focus();
+      $("question").focus();
       return;
     }
+    ask(question, false);
+  }
 
+  async function ask(question, aloud) {
+    const input = $("question");
     const previous = { question: $("answerQuestion").textContent, text: $("answerText").textContent };
+    showError($("chatError"), "");
     setBusy(true);
+    if (aloud) setVoice("thinking");
     showAnswer(question, "המדריך חושב…", true);
 
+    let reply = null;
     try {
-      const reply = await askGemini(question);
+      reply = await askGemini(question);
       showAnswer(question, reply.answer, false);
       if (input.value.trim() === question) input.value = "";
       selectPlace(reply.placeId);
@@ -771,12 +955,176 @@
       reportGeminiError(error, $("chatError"));
     } finally {
       setBusy(false);
+      if (aloud) setVoice("idle");
     }
+    if (aloud && reply) speak(reply.answer);
   }
 
   function setBusy(busy) {
+    if (busy) stopVoice();
     state.busy = busy;
-    for (const id of ["askButton", "planSubmit", "planToggle", "photoButton"]) $(id).disabled = busy;
+    for (const id of ["askButton", "micButton", "planSubmit", "planToggle", "photoButton"]) $(id).disabled = busy;
+  }
+
+  /* ---------- שאלה ותשובה בקול ---------- */
+
+  const VOICE_STATES = {
+    idle: { status: "", button: "שאלה בקול" },
+    listening: { status: "מקשיב… דברו עכשיו", button: "סיום ושליחת השאלה" },
+    thinking: { status: "חושב…", button: "המדריך חושב" },
+    preparing: { status: "מכין את הקול…", button: "ביטול ההקראה" },
+    speaking: { status: "מדבר… לחצו שוב כדי להפסיק", button: "הפסקת הדיבור" }
+  };
+  // נגן אחד קבוע: בטלפון מותר להשמיע רק בנגן שהופעל בזמן לחיצה
+  const player = new Audio();
+  const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+  const voice = { state: "idle", recognition: null, run: 0, request: null };
+
+  function setVoice(name) {
+    voice.state = name;
+    $("micButton").dataset.voice = name;
+    $("micButton").setAttribute("aria-label", VOICE_STATES[name].button);
+    $("voiceStatus").dataset.voice = name;
+    $("voiceStatus").textContent = VOICE_STATES[name].status;
+    $("voiceStatus").hidden = name === "idle";
+  }
+
+  // עוצר הקשבה, הכנה של קול או דיבור
+  function stopVoice() {
+    voice.run++;
+    if (voice.recognition) voice.recognition.abort();
+    if (voice.request) voice.request.abort();
+    voice.recognition = null;
+    voice.request = null;
+    player.pause();
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    setVoice("idle");
+  }
+
+  function pressMic() {
+    if (state.busy) return;
+    if (voice.state === "listening") voice.recognition.stop(); // שולח את מה שנאמר עד עכשיו
+    else if (voice.state === "idle") listen();
+    else stopVoice();
+  }
+
+  function listen() {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    showError($("chatError"), "");
+    if (!Recognition) {
+      showError($("chatError"), TEXT.micUnsupported);
+      return;
+    }
+    player.src = SILENCE;
+    player.play().catch(() => {});
+
+    const run = ++voice.run;
+    const recognition = new Recognition();
+    let heard = "";
+    let problem = "";
+    recognition.lang = "he-IL";
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+      if (run !== voice.run) return;
+      heard = [...event.results].map((result) => result[0].transcript).join(" ").replace(/\s+/g, " ").trim();
+      $("question").value = heard;
+    };
+    recognition.onerror = (event) => {
+      problem = {
+        "not-allowed": "micBlocked",
+        "service-not-allowed": "micBlocked",
+        "audio-capture": "micMissing",
+        "no-speech": "micSilent"
+      }[event.error] || "micFailed";
+    };
+    recognition.onend = () => {
+      if (run !== voice.run) return;
+      voice.recognition = null;
+      setVoice("idle");
+      if (heard) ask(heard, true);
+      else showError($("chatError"), TEXT[problem || "micSilent"]);
+    };
+    voice.recognition = recognition;
+    $("question").value = "";
+    setVoice("listening");
+    try {
+      recognition.start();
+    } catch (error) {
+      stopVoice();
+      showError($("chatError"), TEXT.micFailed);
+    }
+  }
+
+  function hebrewVoice() {
+    return window.speechSynthesis && speechSynthesis.getVoices().find((item) => /^(he|iw)\b/i.test(item.lang));
+  }
+
+  // מקריא בקול של המכשיר אם יש בו עברית, ואם לא, בקול של Gemini
+  async function speak(text) {
+    const run = ++voice.run;
+    const finish = (failed) => {
+      if (run !== voice.run) return;
+      setVoice("idle");
+      if (failed) showError($("chatError"), TEXT.speechFailed);
+    };
+
+    const localVoice = hebrewVoice();
+    if (localVoice) {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.voice = localVoice;
+      utterance.lang = "he-IL";
+      utterance.onend = () => finish(false);
+      utterance.onerror = () => finish(true);
+      setVoice("speaking");
+      speechSynthesis.speak(utterance);
+      return;
+    }
+
+    setVoice("preparing");
+    try {
+      const audio = await requestSpeech(text, run);
+      if (run !== voice.run) return;
+      player.onended = () => finish(false);
+      player.onerror = () => finish(true);
+      player.src = audio;
+      setVoice("speaking");
+      await player.play();
+    } catch (error) {
+      if (run === voice.run) console.error(error);
+      finish(true);
+    }
+  }
+
+  async function requestSpeech(text, run) {
+    for (const model of SPEECH_MODELS) {
+      if (run !== voice.run) break;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), SPEECH_TIMEOUT);
+      voice.request = controller;
+      try {
+        const response = await fetch(SPEECH_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": state.keys.gemini },
+          body: JSON.stringify({
+            model: model,
+            store: false, // לא לשמור את הטקסט אצל Google
+            input: [{ type: "user_input", content: [{ type: "text", text: text }] }],
+            response_format: { type: "audio" },
+            generation_config: { speech_config: [{ voice: "Kore" }] }
+          }),
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error("speech " + response.status);
+        const { steps } = await response.json();
+        const audio = steps.flatMap((step) => step.content || []).filter((part) => part.type === "audio" && part.data).pop();
+        if (audio) return "data:audio/wav;base64," + audio.data;
+      } catch (error) {
+        if (run === voice.run) console.warn(model, error);
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw new Error("no speech");
   }
 
   function reportGeminiError(error, element) {
@@ -964,14 +1312,18 @@
     }
   }
 
-  function buildPlanInstructions(days) {
+  function buildPlanInstructions(days, dates) {
     return [
       "אתה מתכנן טיולים בתל אביב. בנה לוח זמנים לפי שעות, רק מהמקומות שברשימה שלמטה.",
       "מספר הימים: בדיוק " + days + ". בכל יום 3 או 4 עצירות.",
       "כל מקום מופיע פעם אחת לכל היותר בכל הטיול.",
       "סדר את העצירות לפי השעה ולפי קרבה על המפה, כדי שלא יצטרכו ללכת הלוך ושוב. השאר זמן מעבר בין עצירות.",
       "התאם את הבחירה לתקציב, למי שמגיע ולמה שחשוב לו. מקומות אוכל מתאימים לשעות של ארוחה.",
-      "אין לך מידע חי. אל תמציא מחירים, אירועים, מזג אוויר או שעות פתיחה.",
+      "אל תמציא מחירים, אירועים או שעות פתיחה. אלה הנתונים על כל יום:",
+      ...dates.map((date, index) => "יום " + (index + 1) + ": " + describeDay(date)),
+      "ביום גשום העדף מוזיאונים ומקומות מקורים, ואל תשבץ חוף. כשיש גלים גבוהים אל תציע רחצה. ביום נעים כדאי לסיים בחוף סביב השקיעה.",
+      "מקום עם closedOnShabbatAndHolidays לא ישובץ בשבת או בחג, ובערב שבת או חג רק עד הצהריים.",
+      "אם מזג האוויר או השבת השפיעו על הבחירה, ציין זאת ב-reason.",
       "בכל עצירה כתוב ב-reason משפט אחד קצר בעברית שמסביר למה היא מתאימה דווקא למטיילים האלה.",
       "החזר רק JSON, בלי טקסט לפניו או אחריו, במבנה:",
       '{"days": [{"title": "כותרת קצרה ליום", "stops": [{"placeId": "מזהה מהרשימה", "start": "09:30", "end": "11:00", "reason": "משפט אחד"}]}]}',
@@ -987,11 +1339,11 @@
   }
 
   // מקבל רק מסלול שלם: מספר הימים שביקשו, ולפחות שתי עצירות מהרשימה בכל יום
-  function parsePlan(text, dayCount) {
+  function parsePlan(text, dates) {
     for (const value of extractObjects(text)) {
-      if (!Array.isArray(value.days) || value.days.length !== dayCount) continue;
+      if (!Array.isArray(value.days) || value.days.length !== dates.length) continue;
       const used = new Set();
-      const days = value.days.map((day) => {
+      const days = value.days.map((day, index) => {
         const stops = [];
         for (const stop of (day && Array.isArray(day.stops) ? day.stops : [])) {
           if (!stop) continue;
@@ -1000,11 +1352,17 @@
           const end = cleanTime(stop.end);
           const reason = cleanText(stop.reason);
           if (!findPlace(placeId) || used.has(placeId) || !start || !reason) continue;
+          if (isClosed(findPlace(placeId), dates[index], end > start ? end : start)) continue;
           used.add(placeId);
           stops.push({ placeId, start, end: end > start ? end : "", reason });
         }
         stops.sort((a, b) => a.start.localeCompare(b.start));
-        return { title: cleanText(day && day.title), stops };
+        return {
+          title: cleanText(day && day.title),
+          info: dateText(dates[index]) + " · " + (weatherText(dates[index]) || "אין עדיין תחזית לתאריך הזה"),
+          warning: holyWarning(dates[index]),
+          stops
+        };
       });
       if (days.every((day) => day.stops.length >= 2)) return days;
     }
@@ -1017,8 +1375,10 @@
 
     const form = $("planForm");
     const days = Number(form.elements.days.value);
+    const dates = Array.from({ length: days }, (unused, index) => addDays($("planDate").value, index));
     const request = [
       "ימים: " + days,
+      "מתאריך: " + dates[0],
       "תקציב: " + form.elements.budget.value,
       "מי מגיע: " + ($("planWho").value.trim() || "לא צוין"),
       "מה חשוב: " + ($("planWishes").value.trim() || "לא צוין")
@@ -1028,8 +1388,10 @@
     setBusy(true);
     $("planSubmit").textContent = "בונים לכם מסלול…";
     try {
+      await calendarReady;
+      if (dates[days - 1] > addDays(israelNow().date, 15)) await settle(loadHolidays(dates[0], dates[days - 1]));
       const contents = [{ role: "user", parts: [{ text: request }] }];
-      const plan = parsePlan(await callGemini(buildPlanInstructions(days), contents, PLAN_TIMEOUTS), days);
+      const plan = parsePlan(await callGemini(buildPlanInstructions(days, dates), contents, PLAN_TIMEOUTS), dates);
       if (!plan) throw chatError("planUnclear");
       state.plan = plan;
       togglePlanForm(false);
@@ -1080,7 +1442,7 @@
     ".food{--tone:#c8372d}.beach{--tone:#0b7f85}.culture{--tone:#2563c9}",
     ".stamp-wrap,.stamp,.stamp svg,.postmark,.postmark svg{display:block}.stamp-wrap{width:48px}.stamp{width:48px;height:60px;padding:4px;background:#fff;outline:1.5px dashed #8593a8}.stamp svg{width:40px;height:52px;background:var(--tone)}.postmark{width:92px;height:48px;color:#14305c;transform:rotate(-9deg)}",
     "ol{margin:0;padding:0;list-style:none}li{display:grid;grid-template-columns:48px 1fr;gap:14px;padding:14px 0;border-top:1px solid #d5dde8;break-inside:avoid}",
-    ".time,.note{color:#56647a}.note{text-align:center}a{color:#2563c9}",
+    ".time,.note,.credit{color:#56647a}.note,.credit{text-align:center}.credit a{unicode-bidi:isolate}.warning{margin:8px 0;padding:6px 10px;background:#fff1c2;font-weight:600}a{color:#2563c9}",
     "@media print{body{padding:0;background:#fff}}"
   ].join("");
 
@@ -1106,7 +1468,7 @@
     cover.append(createElement("h1", "", "המסלול שלנו בתל אביב"));
     file.body.append(cover);
 
-    state.plan.forEach(({ title, stops }, dayIndex) => {
+    state.plan.forEach(({ title, info, warning, stops }, dayIndex) => {
       const list = document.createElement("ol");
       stops.forEach((stop, index) => {
         const place = findPlace(stop.placeId);
@@ -1133,10 +1495,15 @@
       corner.append(createStamp(findPlace(stops[0].placeId)), createPostmark(true));
       top.append(createElement("h2", "", "יום " + (dayIndex + 1) + (title ? ": " + title : "")), corner);
       const card = createElement("section", "postcard");
-      card.append(top, list);
+      card.append(top, createElement("p", "time", info));
+      if (warning) card.append(createElement("p", "warning", warning));
+      card.append(list);
       file.body.append(card);
     });
-    file.body.append(createElement("p", "note", "כדאי לבדוק שעות פתיחה לפני שיוצאים."));
+    file.body.append(
+      createElement("p", "note", "כדאי לבדוק שעות פתיחה ותחזית מעודכנת לפני שיוצאים."),
+      $("today").querySelector(".credit").cloneNode(true)
+    );
     return "<!DOCTYPE html>\n" + file.documentElement.outerHTML;
   }
 
@@ -1167,7 +1534,9 @@
     [...$("planDays").children].forEach((button, index) => {
       button.setAttribute("aria-pressed", String(index === day));
     });
-    const { title, stops } = state.plan[day];
+    const { title, info, warning, stops } = state.plan[day];
+    $("planDayInfo").textContent = info;
+    showError($("planDayWarning"), warning);
     $("planDayTitle").textContent = title || "יום " + (day + 1) + " בתל אביב";
     $("planStamp").replaceChildren(createStamp(findPlace(stops[0].placeId)), createPostmark(true));
     $("stops").replaceChildren(...stops.map((stop, index) => {
@@ -1199,12 +1568,16 @@
 
   buildList();
   paintSelection();
+  loadCalendar();
 
   $("filters").addEventListener("click", (event) => {
     const button = event.target.closest("button");
     if (button) setFilter(button.dataset.filter);
   });
   $("askForm").addEventListener("submit", submitQuestion);
+  $("micButton").addEventListener("click", pressMic);
+  window.addEventListener("pagehide", stopVoice);
+  if (window.speechSynthesis) speechSynthesis.getVoices(); // הרשימה נטענת ברקע
   $("photoButton").addEventListener("click", () => $("photoInput").click());
   $("photoInput").addEventListener("change", identifyPhoto);
   $("photoRemove").addEventListener("click", removePhoto);

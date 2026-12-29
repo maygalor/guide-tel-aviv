@@ -74,7 +74,7 @@ button {
 
 .app {
   display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr)); /* חצי שאלות ופעולות, חצי מפה */
   height: 100vh;
   height: 100dvh;
 }
@@ -130,7 +130,9 @@ button {
 }
 
 .masthead .art {
-  height: 116px;
+  height: auto;
+  max-height: 220px;
+  aspect-ratio: 480 / 128;
 }
 
 .masthead-text {
@@ -149,6 +151,48 @@ h1 {
 .intro {
   margin-top: 6px;
   color: var(--muted);
+}
+
+.today {
+  margin-top: 10px;
+  padding-top: 8px;
+  font-size: 0.9375rem;
+  border-top: 1px solid var(--line);
+}
+
+.today p:first-child {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.today p:empty {
+  display: none;
+}
+
+.today .credit {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.today a {
+  color: inherit;
+  unicode-bidi: isolate; /* שומר על סדר נכון של שמות באנגלית */
+}
+
+.holy-warning {
+  margin: 8px 0;
+  padding: 6px 10px;
+  color: var(--navy-dark);
+  font-weight: 600;
+  background: #fff1c2;
+  border-radius: 6px;
+}
+
+#planDayInfo {
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 0.9375rem;
 }
 
 /* ---------- בולים וחותמות ---------- */
@@ -321,6 +365,72 @@ h1 {
   justify-items: start;
   padding: 4px 14px 4px 0;
   border-right: 5px solid var(--selected);
+}
+
+/* ---------- שאלה בקול ---------- */
+
+.mic {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+
+.mic .stop-icon,
+.mic[data-voice="listening"] .mic-icon,
+.mic[data-voice="preparing"] .mic-icon,
+.mic[data-voice="speaking"] .mic-icon {
+  display: none;
+}
+
+.mic[data-voice="listening"] .stop-icon,
+.mic[data-voice="preparing"] .stop-icon,
+.mic[data-voice="speaking"] .stop-icon {
+  display: block;
+}
+
+.mic[data-voice="listening"] {
+  color: var(--white);
+  background: var(--food);
+  border-color: var(--food);
+}
+
+.mic[data-voice="preparing"],
+.mic[data-voice="speaking"] {
+  color: var(--white);
+  background: var(--beach);
+  border-color: var(--beach);
+}
+
+.voice-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 8px 12px;
+  color: var(--white);
+  font-weight: 600;
+  background: var(--navy);
+  border-radius: var(--radius);
+}
+
+.voice-status[data-voice="listening"] { background: var(--food); }
+.voice-status[data-voice="speaking"] { background: var(--beach); }
+
+.voice-status::before {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  content: "";
+  background: currentColor;
+  border-radius: 50%;
+  animation: voice-pulse 900ms ease-in-out infinite alternate;
+}
+
+@keyframes voice-pulse {
+  to {
+    opacity: 0.35;
+    transform: scale(0.6);
+  }
 }
 
 /* ---------- זיהוי מתמונה ---------- */
@@ -657,6 +767,9 @@ h1 {
 .culture { --tone: var(--culture); }
 
 .places {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  column-gap: 16px;
   list-style: none;
   border-top: 1px solid var(--line);
 }
@@ -925,7 +1038,7 @@ h1 {
 
 @media (max-width: 760px) {
   .app {
-    grid-template-rows: 48% minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -951,6 +1064,7 @@ h1 {
 
   .masthead .art {
     height: 78px;
+    aspect-ratio: auto;
   }
 
   .masthead-text {
@@ -984,6 +1098,10 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .voice-status::before {
+    animation: none;
+  }
+
   .place.is-selected > .postmark {
     animation: none;
   }
