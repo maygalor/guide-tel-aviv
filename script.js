@@ -22,9 +22,9 @@
   const STORAGE = { maps: "tlv-guide-maps-key", gemini: "tlv-guide-gemini-key" };
   const TEL_AVIV = { lat: 32.0802, lng: 34.7760 };
   const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
-  const MAIN_MODEL = "gemini-3.8-flash";
-  const BACKUP_MODEL = "gemini-3.5-flash-lite";
-  const GEMINI_TIMEOUT = 45000;
+  // המודל הראשי מתבקש לחשוב בקצרה. אם הוא לא עונה בזמן, עוברים לגיבוי
+  const MAIN_MODEL = { name: "gemini-3.8-flash", timeout: 15000, thinking: { thinkingLevel: "LOW" } };
+  const BACKUP_MODEL = { name: "gemini-3.5-flash-lite", timeout: 30000 };
   const MAP_TIMEOUT = 20000;
   const MAX_HISTORY = 20; // 10 שאלות ו-10 תשובות
 
@@ -36,7 +36,7 @@
     geminiRejected: "המפתח לצ'אט נדחה. בדקו שהוא הועתק במלואו או הביאו מפתח חדש.",
     busy: "המדריך עמוס כרגע או שנגמרה המכסה. נסו שוב בעוד דקה, ואם זה לא עוזר, נסו מחר.",
     offline: "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.",
-    timeout: "התשובה מתעכבת יותר מדי. בדקו את החיבור לאינטרנט ונסו שוב.",
+    timeout: "המדריך לא ענה בזמן. נסו לשאול שוב בעוד רגע.",
     unclear: "המדריך לא הצליח לבחור מקום מהרשימה. נסו לנסח את השאלה אחרת.",
     emptyQuestion: "כתבו קודם שאלה למדריך."
   };
@@ -412,16 +412,19 @@
   }
 
   async function requestGemini(model, contents) {
+    const generationConfig = { responseMimeType: "application/json" };
+    if (model.thinking) generationConfig.thinkingConfig = model.thinking;
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT);
+    const timer = setTimeout(() => controller.abort(), model.timeout);
     try {
-      const response = await fetch(GEMINI_URL + model + ":generateContent", {
+      const response = await fetch(GEMINI_URL + model.name + ":generateContent", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": state.keys.gemini },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: buildInstructions() }] },
           contents: contents,
-          generationConfig: { responseMimeType: "application/json" }
+          generationConfig: generationConfig
         }),
         signal: controller.signal
       });
@@ -437,8 +440,11 @@
     const contents = state.history.concat({ role: "user", parts: [{ text: question }] });
     const isBusy = (response) => response.status === 429 || response.status === 503;
 
-    let response = await requestGemini(MAIN_MODEL, contents);
-    if (isBusy(response)) response = await requestGemini(BACKUP_MODEL, contents);
+    let response = await requestGemini(MAIN_MODEL, contents).catch((error) => {
+      if (error.type !== "timeout") throw error;
+      return null;
+    });
+    if (!response || isBusy(response)) response = await requestGemini(BACKUP_MODEL, contents);
     if (isBusy(response)) throw chatError("busy");
 
     if (response.status === 401 || response.status === 403 ||
