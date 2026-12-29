@@ -234,6 +234,207 @@ h1 {
   border-right: 5px solid var(--selected);
 }
 
+/* ---------- תכנון טיול ---------- */
+
+.plan-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.plan-actions .btn {
+  flex: 1;
+}
+
+.plan-form {
+  display: grid;
+  gap: 14px;
+  margin-top: 14px;
+  padding: 16px;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.plan-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.plan-form legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.plan-form .error {
+  margin: 0;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.choices label {
+  position: relative;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.choices span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  color: var(--navy);
+  font-weight: 600;
+  border: 1.5px solid #8593a8;
+  border-radius: var(--radius);
+}
+
+.choices input:checked + span {
+  color: var(--white);
+  background: var(--navy);
+  border-color: var(--navy);
+}
+
+.choices input:focus-visible + span {
+  outline: 3px solid var(--selected);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--navy);
+}
+
+.plan {
+  display: grid;
+  gap: 12px;
+}
+
+.plan h2 {
+  color: var(--navy);
+  font-size: 1.25rem;
+  line-height: 1.3;
+}
+
+.plan h2:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+.plan-days {
+  display: flex;
+  gap: 8px;
+}
+
+.plan-days button {
+  flex: 1;
+  min-height: 44px;
+  color: var(--navy);
+  font-weight: 600;
+  background: var(--white);
+  border: 1.5px solid var(--navy);
+  border-radius: var(--radius);
+}
+
+.plan-days button[aria-pressed="true"] {
+  color: var(--white);
+  background: var(--navy);
+}
+
+.plan-day-title {
+  font-weight: 600;
+}
+
+.stops {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.stops li {
+  border-bottom: 1px solid var(--line);
+}
+
+.stop {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 12px;
+  width: 100%;
+  padding: 12px 8px;
+  color: var(--ink);
+  text-align: right;
+  background: none;
+  border: 0;
+}
+
+.stop:hover {
+  background: #e9eff7;
+}
+
+.stop.is-selected {
+  background: var(--selected);
+}
+
+.stop:focus-visible {
+  outline-offset: -3px;
+  outline-color: var(--navy);
+  box-shadow: none;
+}
+
+.stop > span {
+  grid-column: 2;
+}
+
+.stop > .stop-number {
+  display: grid;
+  grid-row: 1 / span 3;
+  grid-column: 1;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: var(--white);
+  font-weight: 700;
+  background: var(--tone);
+  border-radius: 6px;
+}
+
+.stop-time {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stop.is-selected .stop-time {
+  color: var(--ink);
+}
+
+.stop-name {
+  color: var(--navy);
+  font-weight: 600;
+}
+
+.stop-reason {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.plan-note {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 /* ---------- סינון ---------- */
 
 .filters {
@@ -365,6 +566,16 @@ h1 {
   border-top: 7px solid var(--tone);
   border-bottom: 0;
   transform: translateX(-50%);
+}
+
+.sign-number {
+  display: inline-block;
+  min-width: 1.45em;
+  margin-left: 6px;
+  color: var(--navy-dark);
+  text-align: center;
+  background: var(--white);
+  border-radius: 4px;
 }
 
 .sign.is-selected {

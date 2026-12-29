@@ -23,8 +23,10 @@
   const TEL_AVIV = { lat: 32.0802, lng: 34.7760 };
   const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
   // המודל הראשי מתבקש לחשוב בקצרה. אם הוא לא עונה בזמן, עוברים לגיבוי
-  const MAIN_MODEL = { name: "gemini-3.8-flash", timeout: 15000, thinking: { thinkingLevel: "LOW" } };
-  const BACKUP_MODEL = { name: "gemini-3.5-flash-lite", timeout: 30000 };
+  const MAIN_MODEL = { name: "gemini-3.8-flash", thinking: { thinkingLevel: "LOW" } };
+  const BACKUP_MODEL = { name: "gemini-3.5-flash-lite" };
+  const CHAT_TIMEOUTS = { main: 15000, backup: 30000 };
+  const PLAN_TIMEOUTS = { main: 30000, backup: 40000 }; // מסלול ארוך יותר לכתיבה
   const MAP_TIMEOUT = 20000;
   const MAX_HISTORY = 20; // 10 שאלות ו-10 תשובות
 
@@ -38,6 +40,7 @@
     offline: "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.",
     timeout: "המדריך לא ענה בזמן. נסו לשאול שוב בעוד רגע.",
     unclear: "המדריך לא הצליח לבחור מקום מהרשימה. נסו לנסח את השאלה אחרת.",
+    planUnclear: "המדריך לא הצליח לבנות מסלול שלם. נסו שוב, או שנו מעט את הבקשה.",
     emptyQuestion: "כתבו קודם שאלה למדריך."
   };
 
@@ -49,11 +52,15 @@
     selectedId: null,
     map: null,
     infoWindow: null,
+    routeLine: null,
     mapRejected: false,
-    markers: new Map(),   // placeId -> { marker, sign }
+    markers: new Map(),   // placeId -> { marker, sign, number }
     listItems: new Map(), // placeId -> { item, button, details }
     history: [],
-    asking: false,
+    busy: false,          // בקשה אחת ל-Gemini בכל פעם
+    plan: null,           // [{ title, stops: [{ placeId, start, end, reason }] }]
+    planDay: 0,
+    planOpen: false,
     setupOpener: null
   };
 
@@ -200,8 +207,18 @@
     }
   }
 
-  function isVisible(place) {
+  // העצירות של היום שמוצג, או null כשלא מוצג מסלול
+  function currentStops() {
+    return state.planOpen ? state.plan[state.planDay].stops : null;
+  }
+
+  function matchesFilter(place) {
     return state.filter === "all" || place.category === state.filter;
+  }
+
+  function isVisible(place) {
+    const stops = currentStops();
+    return stops ? stops.some((stop) => stop.placeId === place.id) : matchesFilter(place);
   }
 
   function setFilter(filter) {
@@ -209,17 +226,37 @@
     for (const button of $("filters").children) {
       button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
     }
+    refreshPlaces();
+  }
+
+  // מעדכן את הרשימה, הסמנים והקו לפי הסינון או לפי היום במסלול
+  function refreshPlaces() {
+    const stops = currentStops();
     for (const place of PLACES) {
       const visible = isVisible(place);
-      state.listItems.get(place.id).item.hidden = !visible;
+      state.listItems.get(place.id).item.hidden = !matchesFilter(place);
       const entry = state.markers.get(place.id);
-      if (entry) entry.marker.map = visible ? state.map : null;
-      if (!visible && place.id === state.selectedId) {
-        state.selectedId = null;
-        if (state.infoWindow) state.infoWindow.close();
+      if (entry) {
+        const position = stops ? stops.findIndex((stop) => stop.placeId === place.id) + 1 : 0;
+        entry.number.textContent = position || "";
+        entry.number.hidden = !position;
+        entry.marker.title = position ? position + ". " + place.name : place.name;
+        entry.marker.map = visible ? state.map : null;
       }
+      if (!visible && place.id === state.selectedId) clearSelection();
+    }
+    if (state.routeLine) {
+      state.routeLine.setPath((stops || []).map((stop) => {
+        const place = findPlace(stop.placeId);
+        return { lat: place.lat, lng: place.lng };
+      }));
     }
     paintSelection();
+  }
+
+  function clearSelection() {
+    state.selectedId = null;
+    if (state.infoWindow) state.infoWindow.close();
   }
 
   function paintSelection() {
@@ -230,6 +267,12 @@
       button.setAttribute("aria-pressed", String(selected));
       details.hidden = !selected || Boolean(state.map);
 
+      const stopButton = $("stops").querySelector('[data-place="' + place.id + '"]');
+      if (stopButton) {
+        stopButton.classList.toggle("is-selected", selected);
+        stopButton.setAttribute("aria-pressed", String(selected));
+      }
+
       const entry = state.markers.get(place.id);
       if (entry) {
         entry.sign.classList.toggle("is-selected", selected);
@@ -238,9 +281,19 @@
     }
   }
 
+  function findPlace(placeId) {
+    return PLACES.find((place) => place.id === placeId);
+  }
+
   function selectPlace(placeId) {
-    const place = PLACES.find((candidate) => candidate.id === placeId);
+    const place = findPlace(placeId);
     if (!place) return;
+    if (state.planOpen && !isVisible(place)) {
+      // המקום ביום אחר במסלול, או בכלל לא במסלול
+      const day = state.plan.findIndex(({ stops }) => stops.some((stop) => stop.placeId === placeId));
+      if (day === -1) closePlan();
+      else showPlanDay(day);
+    }
     if (!isVisible(place)) setFilter("all");
     state.selectedId = placeId;
     paintSelection();
@@ -249,7 +302,8 @@
 
   function showOnMap(place) {
     if (!state.map) return; // אם המפה עוד נטענת, המקום ייפתח כשתהיה מוכנה
-    if (state.map.getZoom() < 15) state.map.setZoom(15);
+    // במסלול לא מתקרבים, כדי שהקו והעצירות האחרות יישארו על המסך
+    if (!state.planOpen && state.map.getZoom() < 15) state.map.setZoom(15);
     state.map.panTo({ lat: place.lat, lng: place.lng });
 
     const title = createElement("div", "info-title", place.name);
@@ -265,6 +319,35 @@
   }
 
   /* ---------- המפה ---------- */
+
+  function showOverview() {
+    if (!state.map) return;
+    state.map.setZoom($("map").clientHeight >= 720 ? 14 : 13); // כל 12 המקומות נכנסים למסך
+    state.map.setCenter(TEL_AVIV);
+  }
+
+  // ממקם את המפה כך שכל המקומות ברשימה נראים, עם שוליים לשלטים
+  function fitPlaces(places) {
+    if (!state.map) return;
+    const lats = places.map((place) => place.lat);
+    const lngs = places.map((place) => place.lng);
+    const [south, north] = [Math.min(...lats), Math.max(...lats)];
+    const [west, east] = [Math.min(...lngs), Math.max(...lngs)];
+    const center = { lat: (south + north) / 2, lng: (west + east) / 2 };
+    const width = Math.max($("map").clientWidth - 130, 100);
+    const height = Math.max($("map").clientHeight - 100, 100);
+
+    let zoom = 15;
+    while (zoom > 10) {
+      const pixelsPerDegree = 256 * 2 ** zoom / 360;
+      const fitsWidth = (east - west) * pixelsPerDegree <= width;
+      const fitsHeight = (north - south) * pixelsPerDegree / Math.cos(center.lat * Math.PI / 180) <= height;
+      if (fitsWidth && fitsHeight) break;
+      zoom--;
+    }
+    state.map.setZoom(zoom);
+    state.map.setCenter(center);
+  }
 
   function showMapMessage(message, buttonText, onClick) {
     $("mapMessageText").textContent = message;
@@ -301,6 +384,7 @@
       state.mapRejected = true;
       state.map = null;
       state.infoWindow = null;
+      state.routeLine = null;
       state.markers.clear();
       paintSelection();
       showMapMessage("המפתח למפה נדחה, ולכן המפה לא מוצגת.", "החלפת מפתח למפה", openSetupFromButton);
@@ -338,7 +422,7 @@
   }
 
   async function createMap() {
-    const [{ Map: GoogleMap, InfoWindow }, { AdvancedMarkerElement }] = await Promise.all([
+    const [{ Map: GoogleMap, InfoWindow, Polyline }, { AdvancedMarkerElement }] = await Promise.all([
       google.maps.importLibrary("maps"),
       google.maps.importLibrary("marker")
     ]);
@@ -346,7 +430,7 @@
 
     const map = new GoogleMap($("map"), {
       center: TEL_AVIV,
-      zoom: $("map").clientHeight >= 720 ? 14 : 13, // כל 12 המקומות נכנסים למסך
+      zoom: 13,
       mapId: "DEMO_MAP_ID",
       clickableIcons: false,
       gestureHandling: "greedy",
@@ -356,13 +440,24 @@
     });
     state.map = map;
     state.infoWindow = new InfoWindow({ maxWidth: 280 });
+    state.routeLine = new Polyline({
+      map: map,
+      path: [],
+      clickable: false,
+      strokeColor: "#14305c",
+      strokeOpacity: 0.85,
+      strokeWeight: 4
+    });
 
     for (const place of PLACES) {
       const position = { lat: place.lat, lng: place.lng };
-      const sign = createElement("div", "sign " + place.category, place.short);
+      const sign = createElement("div", "sign " + place.category);
+      const number = createElement("span", "sign-number");
+      number.hidden = true;
+      sign.append(number, place.short);
       sign.dir = "rtl";
       const marker = new AdvancedMarkerElement({
-        map: isVisible(place) ? map : null,
+        map: map,
         position: position,
         title: place.name,
         gmpClickable: true
@@ -370,13 +465,18 @@
       marker.append(sign);
       marker.addEventListener("gmp-click", () => {
         selectPlace(place.id);
-        state.listItems.get(place.id).button.scrollIntoView({ block: "nearest" });
+        const row = state.planOpen
+          ? $("stops").querySelector('[data-place="' + place.id + '"]')
+          : state.listItems.get(place.id).button;
+        row.scrollIntoView({ block: "nearest" });
       });
-      state.markers.set(place.id, { marker, sign });
+      state.markers.set(place.id, { marker, sign, number });
     }
 
     $("mapMessage").hidden = true;
-    paintSelection();
+    refreshPlaces();
+    if (state.planOpen) fitPlaces(currentStops().map((stop) => findPlace(stop.placeId)));
+    else showOverview();
     if (state.selectedId) selectPlace(state.selectedId);
   }
 
@@ -388,8 +488,8 @@
     return error;
   }
 
-  function buildInstructions() {
-    const places = PLACES.map((place) => ({
+  function describePlaces() {
+    return JSON.stringify(PLACES.map((place) => ({
       placeId: place.id,
       name: place.name,
       english: place.english,
@@ -398,7 +498,13 @@
       goodForKids: place.kids,
       lat: place.lat,
       lng: place.lng
-    }));
+    })));
+  }
+
+  function buildInstructions() {
+    const planLines = state.plan
+      ? ["המסלול שכבר נבנה למשתמש. אפשר להתייחס אליו, אבל כדי לשנות אותו המשתמש צריך ללחוץ על \"תכנון טיול\":", JSON.stringify(state.plan)]
+      : [];
     return [
       "אתה מדריך טיולים ידידותי בתל אביב.",
       "בכל תשובה בחר מקום אחד בלבד מהרשימה שלמטה, המתאים ביותר לשאלה ולמה שנאמר קודם בשיחה.",
@@ -407,22 +513,23 @@
       "החזר רק JSON, בלי טקסט לפניו או אחריו, במבנה:",
       '{"placeId": "מזהה מהרשימה", "answer": "תשובה בעברית, עד שלושה משפטים קצרים, בלי עיצוב"}',
       "רשימת המקומות:",
-      JSON.stringify(places)
+      describePlaces(),
+      ...planLines
     ].join("\n");
   }
 
-  async function requestGemini(model, contents) {
+  async function requestGemini(model, timeout, instructions, contents) {
     const generationConfig = { responseMimeType: "application/json" };
     if (model.thinking) generationConfig.thinkingConfig = model.thinking;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), model.timeout);
+    const timer = setTimeout(() => controller.abort(), timeout);
     try {
       const response = await fetch(GEMINI_URL + model.name + ":generateContent", {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": state.keys.gemini },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: buildInstructions() }] },
+          systemInstruction: { parts: [{ text: instructions }] },
           contents: contents,
           generationConfig: generationConfig
         }),
@@ -436,15 +543,17 @@
     }
   }
 
-  async function askGemini(question) {
-    const contents = state.history.concat({ role: "user", parts: [{ text: question }] });
+  // שולח בקשה, עובר לגיבוי אם צריך, ומחזיר את הטקסט של התשובה
+  async function callGemini(instructions, contents, timeouts) {
     const isBusy = (response) => response.status === 429 || response.status === 503;
 
-    let response = await requestGemini(MAIN_MODEL, contents).catch((error) => {
+    let response = await requestGemini(MAIN_MODEL, timeouts.main, instructions, contents).catch((error) => {
       if (error.type !== "timeout") throw error;
       return null;
     });
-    if (!response || isBusy(response)) response = await requestGemini(BACKUP_MODEL, contents);
+    if (!response || isBusy(response)) {
+      response = await requestGemini(BACKUP_MODEL, timeouts.backup, instructions, contents);
+    }
     if (isBusy(response)) throw chatError("busy");
 
     if (response.status === 401 || response.status === 403 ||
@@ -458,33 +567,36 @@
       throw error;
     }
 
-    const reply = parseReply(response.body);
-    if (!reply) throw chatError("unclear");
-
-    state.history.push(
-      { role: "user", parts: [{ text: question }] },
-      { role: "model", parts: [{ text: JSON.stringify(reply) }] }
-    );
-    state.history = state.history.slice(-MAX_HISTORY);
-    return reply;
-  }
-
-  function parseReply(body) {
-    let text;
     try {
-      const candidate = (JSON.parse(body).candidates || [])[0];
-      text = candidate.content.parts
+      return JSON.parse(response.body).candidates[0].content.parts
         .filter((part) => part.text && !part.thought)
         .map((part) => part.text)
         .join("");
     } catch (error) {
-      return null;
+      return ""; // תשובה ריקה או חסומה
     }
+  }
 
+  async function askGemini(question) {
+    const userTurn = { role: "user", parts: [{ text: question }] };
+    const text = await callGemini(buildInstructions(), state.history.concat(userTurn), CHAT_TIMEOUTS);
+    const reply = parseReply(text);
+    if (!reply) throw chatError("unclear");
+
+    state.history.push(userTurn, { role: "model", parts: [{ text: JSON.stringify(reply) }] });
+    state.history = state.history.slice(-MAX_HISTORY);
+    return reply;
+  }
+
+  function cleanText(value) {
+    return typeof value === "string" ? value.trim() : "";
+  }
+
+  function parseReply(text) {
     for (const value of extractObjects(text)) {
-      const placeId = typeof value.placeId === "string" ? value.placeId.trim() : "";
-      const answer = typeof value.answer === "string" ? value.answer.trim() : "";
-      if (answer && PLACES.some((place) => place.id === placeId)) return { placeId, answer };
+      const placeId = cleanText(value.placeId);
+      const answer = cleanText(value.answer);
+      if (answer && findPlace(placeId)) return { placeId, answer };
     }
     return null;
   }
@@ -526,7 +638,7 @@
 
   async function submitQuestion(event) {
     event.preventDefault();
-    if (state.asking) return;
+    if (state.busy) return;
 
     const input = $("question");
     const question = input.value.trim();
@@ -538,8 +650,7 @@
     }
 
     const previous = { question: $("answerQuestion").textContent, text: $("answerText").textContent };
-    state.asking = true;
-    $("askButton").disabled = true;
+    setBusy(true);
     showAnswer(question, "המדריך חושב…", true);
 
     try {
@@ -550,19 +661,178 @@
       $("answer").scrollIntoView({ block: "nearest" });
     } catch (error) {
       showAnswer(previous.question, previous.text, false);
-      if (error.type === "rejected") {
-        showError($("chatError"), TEXT.geminiRejected);
-        rejectKey("gemini", TEXT.geminiRejected);
-      } else if (error.type === "server") {
-        showError($("chatError"), "משהו השתבש אצל המדריך (שגיאה " + error.status + "). נסו שוב בעוד רגע.");
-      } else {
-        if (!error.type) console.error(error);
-        showError($("chatError"), TEXT[error.type] || "משהו השתבש. נסו שוב.");
-      }
+      reportGeminiError(error, $("chatError"));
     } finally {
-      state.asking = false;
-      $("askButton").disabled = false;
+      setBusy(false);
     }
+  }
+
+  function setBusy(busy) {
+    state.busy = busy;
+    for (const id of ["askButton", "planSubmit", "planToggle"]) $(id).disabled = busy;
+  }
+
+  function reportGeminiError(error, element) {
+    if (error.type === "rejected") {
+      showError(element, TEXT.geminiRejected);
+      rejectKey("gemini", TEXT.geminiRejected);
+    } else if (error.type === "server") {
+      showError(element, "משהו השתבש אצל המדריך (שגיאה " + error.status + "). נסו שוב בעוד רגע.");
+    } else {
+      if (!error.type) console.error(error);
+      showError(element, TEXT[error.type] || "משהו השתבש. נסו שוב.");
+    }
+  }
+
+  /* ---------- תכנון טיול ---------- */
+
+  function togglePlanForm(open) {
+    $("planForm").hidden = !open;
+    $("planToggle").setAttribute("aria-expanded", String(open));
+    if (open) {
+      showError($("planError"), "");
+      $("planForm").scrollIntoView({ block: "nearest" });
+      $("planForm").querySelector("input:checked").focus({ preventScroll: true });
+    }
+  }
+
+  function buildPlanInstructions(days) {
+    return [
+      "אתה מתכנן טיולים בתל אביב. בנה לוח זמנים לפי שעות, רק מהמקומות שברשימה שלמטה.",
+      "מספר הימים: בדיוק " + days + ". בכל יום 3 או 4 עצירות.",
+      "כל מקום מופיע פעם אחת לכל היותר בכל הטיול.",
+      "סדר את העצירות לפי השעה ולפי קרבה על המפה, כדי שלא יצטרכו ללכת הלוך ושוב. השאר זמן מעבר בין עצירות.",
+      "התאם את הבחירה לתקציב, למי שמגיע ולמה שחשוב לו. מקומות אוכל מתאימים לשעות של ארוחה.",
+      "אין לך מידע חי. אל תמציא מחירים, אירועים, מזג אוויר או שעות פתיחה.",
+      "בכל עצירה כתוב ב-reason משפט אחד קצר בעברית שמסביר למה היא מתאימה דווקא למטיילים האלה.",
+      "החזר רק JSON, בלי טקסט לפניו או אחריו, במבנה:",
+      '{"days": [{"title": "כותרת קצרה ליום", "stops": [{"placeId": "מזהה מהרשימה", "start": "09:30", "end": "11:00", "reason": "משפט אחד"}]}]}',
+      "רשימת המקומות:",
+      describePlaces()
+    ].join("\n");
+  }
+
+  // מחזיר "09:30", או מחרוזת ריקה אם זו לא שעה
+  function cleanTime(value) {
+    const match = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(cleanText(value));
+    return match ? match[1].padStart(2, "0") + ":" + match[2] : "";
+  }
+
+  // מקבל רק מסלול שלם: מספר הימים שביקשו, ולפחות שתי עצירות מהרשימה בכל יום
+  function parsePlan(text, dayCount) {
+    for (const value of extractObjects(text)) {
+      if (!Array.isArray(value.days) || value.days.length !== dayCount) continue;
+      const used = new Set();
+      const days = value.days.map((day) => {
+        const stops = [];
+        for (const stop of (day && Array.isArray(day.stops) ? day.stops : [])) {
+          if (!stop) continue;
+          const placeId = cleanText(stop.placeId);
+          const start = cleanTime(stop.start);
+          const end = cleanTime(stop.end);
+          const reason = cleanText(stop.reason);
+          if (!findPlace(placeId) || used.has(placeId) || !start || !reason) continue;
+          used.add(placeId);
+          stops.push({ placeId, start, end: end > start ? end : "", reason });
+        }
+        stops.sort((a, b) => a.start.localeCompare(b.start));
+        return { title: cleanText(day && day.title), stops };
+      });
+      if (days.every((day) => day.stops.length >= 2)) return days;
+    }
+    return null;
+  }
+
+  async function submitPlan(event) {
+    event.preventDefault();
+    if (state.busy) return;
+
+    const form = $("planForm");
+    const days = Number(form.elements.days.value);
+    const request = [
+      "ימים: " + days,
+      "תקציב: " + form.elements.budget.value,
+      "מי מגיע: " + ($("planWho").value.trim() || "לא צוין"),
+      "מה חשוב: " + ($("planWishes").value.trim() || "לא צוין")
+    ].join("\n");
+
+    showError($("planError"), "");
+    setBusy(true);
+    $("planSubmit").textContent = "בונים לכם מסלול…";
+    try {
+      const contents = [{ role: "user", parts: [{ text: request }] }];
+      const plan = parsePlan(await callGemini(buildPlanInstructions(days), contents, PLAN_TIMEOUTS), days);
+      if (!plan) throw chatError("planUnclear");
+      state.plan = plan;
+      togglePlanForm(false);
+      openPlan(0);
+    } catch (error) {
+      reportGeminiError(error, $("planError"));
+    } finally {
+      setBusy(false);
+      $("planSubmit").textContent = "בנו לי מסלול";
+    }
+  }
+
+  function setPlanOpen(open) {
+    state.planOpen = open;
+    $("plan").hidden = !open;
+    $("filters").hidden = open;
+    $("places").hidden = open;
+    $("planReopen").hidden = open || !state.plan;
+  }
+
+  function openPlan(day) {
+    setPlanOpen(true);
+    $("planDays").replaceChildren(...state.plan.map((unused, index) => {
+      const button = createElement("button", "", "יום " + (index + 1));
+      button.type = "button";
+      button.addEventListener("click", () => showPlanDay(index));
+      return button;
+    }));
+    showPlanDay(day);
+    $("planTitle").focus({ preventScroll: true });
+    $("plan").scrollIntoView({ block: "start" });
+  }
+
+  function closePlan() {
+    setPlanOpen(false);
+    clearSelection();
+    refreshPlaces();
+    showOverview();
+  }
+
+  function showPlanDay(day) {
+    state.planDay = day;
+    clearSelection();
+    [...$("planDays").children].forEach((button, index) => {
+      button.setAttribute("aria-pressed", String(index === day));
+    });
+    const { title, stops } = state.plan[day];
+    $("planDayTitle").textContent = title;
+    $("planDayTitle").hidden = !title;
+    $("stops").replaceChildren(...stops.map((stop, index) => {
+      const place = findPlace(stop.placeId);
+      const button = createElement("button", "stop " + place.category);
+      button.type = "button";
+      button.dataset.place = place.id;
+      const time = createElement("span", "stop-time");
+      const range = createElement("bdi", "", stop.end ? stop.start + "–" + stop.end : stop.start);
+      range.dir = "ltr";
+      time.append(range);
+      button.append(
+        createElement("span", "stop-number", String(index + 1)),
+        time,
+        createElement("span", "stop-name", place.name),
+        createElement("span", "stop-reason", stop.reason)
+      );
+      button.addEventListener("click", () => selectPlace(place.id));
+      const item = document.createElement("li");
+      item.append(button);
+      return item;
+    }));
+    refreshPlaces();
+    fitPlaces(stops.map((stop) => findPlace(stop.placeId)));
   }
 
   /* ---------- הפעלה ---------- */
@@ -575,6 +845,13 @@
     if (button) setFilter(button.dataset.filter);
   });
   $("askForm").addEventListener("submit", submitQuestion);
+  $("planToggle").addEventListener("click", () => togglePlanForm($("planForm").hidden));
+  $("planForm").addEventListener("submit", submitPlan);
+  $("planClose").addEventListener("click", () => {
+    closePlan();
+    $("planReopen").focus();
+  });
+  $("planReopen").addEventListener("click", () => openPlan(state.planDay));
   $("setupForm").addEventListener("submit", submitSetup);
   $("setupClose").addEventListener("click", closeSetup);
   $("setup").addEventListener("keydown", (event) => {

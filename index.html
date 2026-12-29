@@ -29,12 +29,55 @@
           <button class="btn" id="askButton" type="submit">שאלו</button>
         </form>
         <p class="error" id="chatError" role="alert" hidden></p>
+
+        <div class="plan-actions">
+          <button class="btn btn-outline" id="planToggle" type="button" aria-expanded="false" aria-controls="planForm">תכנון טיול</button>
+          <button class="btn btn-outline" id="planReopen" type="button" hidden>חזרה למסלול</button>
+        </div>
+
+        <form class="plan-form" id="planForm" hidden>
+          <fieldset>
+            <legend>כמה ימים?</legend>
+            <div class="choices">
+              <label><input type="radio" name="days" value="1" checked><span>יום אחד</span></label>
+              <label><input type="radio" name="days" value="2"><span>יומיים</span></label>
+              <label><input type="radio" name="days" value="3"><span>3 ימים</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>תקציב</legend>
+            <div class="choices">
+              <label><input type="radio" name="budget" value="נמוך"><span>נמוך</span></label>
+              <label><input type="radio" name="budget" value="בינוני" checked><span>בינוני</span></label>
+              <label><input type="radio" name="budget" value="גבוה"><span>גבוה</span></label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="planWho">מי מגיע?</label>
+            <input id="planWho" type="text" maxlength="200" autocomplete="off" placeholder="זוג עם ילדה בת 6">
+          </div>
+          <div class="field">
+            <label for="planWishes">מה חשוב לכם?</label>
+            <input id="planWishes" type="text" maxlength="300" autocomplete="off" placeholder="אוכל טוב, קצת ים, בלי הרבה הליכה">
+          </div>
+          <p class="error" id="planError" role="alert" hidden></p>
+          <button class="btn" id="planSubmit" type="submit">בנו לי מסלול</button>
+        </form>
       </section>
 
       <div class="notice" id="chatMissing" hidden>
-        <p>חסר המפתח לצ'אט, ולכן אי אפשר עדיין לשאול את המדריך.</p>
+        <p>חסר המפתח לצ'אט, ולכן אי אפשר עדיין לשאול את המדריך או לתכנן טיול.</p>
         <button class="btn" type="button" data-open-setup>הוספת מפתח לצ'אט</button>
       </div>
+
+      <section class="plan" id="plan" aria-labelledby="planTitle" hidden>
+        <h2 id="planTitle" tabindex="-1">המסלול שלכם</h2>
+        <div class="plan-days" id="planDays" role="group" aria-label="בחירת יום"></div>
+        <p class="plan-day-title" id="planDayTitle"></p>
+        <ol class="stops" id="stops"></ol>
+        <p class="plan-note">הקו במפה מראה את הסדר ולא את דרך ההליכה. כדאי לבדוק שעות פתיחה לפני שיוצאים.</p>
+        <button class="btn btn-outline" id="planClose" type="button">חזרה לכל המקומות</button>
+      </section>
 
       <div class="filters" id="filters" role="group" aria-label="סינון מקומות">
         <button type="button" data-filter="all" aria-pressed="true">הכול</button>
