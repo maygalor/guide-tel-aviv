@@ -42,6 +42,7 @@
     offline: "אין חיבור לאינטרנט. בדקו את החיבור ונסו שוב.",
     timeout: "המדריך לא ענה בזמן. נסו לשאול שוב בעוד רגע.",
     unclear: "המדריך לא הצליח לבחור מקום מהרשימה. נסו לנסח את השאלה אחרת.",
+    saveFailed: "לא הצלחנו לשמור את הקובץ. נסו שוב או פתחו את האתר בדפדפן אחר.",
     planUnclear: "המדריך לא הצליח לבנות מסלול שלם. נסו שוב, או שנו מעט את הבקשה.",
     emptyQuestion: "כתבו קודם שאלה למדריך."
   };
@@ -807,6 +808,76 @@
     showOverview();
   }
 
+  const PLAN_FILE_STYLE = [
+    "body{max-width:640px;margin:0 auto;padding:24px 20px;color:#1d2a3f;font:16px/1.5 'Segoe UI','Arial Hebrew',Arial,sans-serif}",
+    "h1,h2,h3{color:#14305c;line-height:1.25}h1{margin:0 0 8px;font-size:28px}h2{margin:28px 0 8px;padding-top:16px;border-top:3px solid #ffc928;font-size:21px}h3{margin:0;font-size:17px}",
+    "ol{margin:0;padding:0;list-style:none}li{padding:12px 0;border-bottom:1px solid #d5dde8;break-inside:avoid}p{margin:2px 0}",
+    ".time,.note{color:#56647a}a{color:#2563c9}"
+  ].join("");
+
+  // בונה עמוד אחד עם כל הימים, שנפתח בכל דפדפן ואפשר להדפיס
+  function buildPlanFile() {
+    const file = document.implementation.createHTMLDocument("המסלול שלנו בתל אביב");
+    file.documentElement.lang = "he";
+    file.documentElement.dir = "rtl";
+    const charset = file.createElement("meta");
+    charset.setAttribute("charset", "utf-8");
+    const viewport = file.createElement("meta");
+    viewport.name = "viewport";
+    viewport.content = "width=device-width, initial-scale=1";
+    const style = file.createElement("style");
+    style.textContent = PLAN_FILE_STYLE;
+    file.head.prepend(charset, viewport);
+    file.head.append(style);
+    file.body.append(createElement("h1", "", "המסלול שלנו בתל אביב"));
+
+    state.plan.forEach(({ title, stops }, dayIndex) => {
+      const list = document.createElement("ol");
+      stops.forEach((stop, index) => {
+        const place = findPlace(stop.placeId);
+        const time = createElement("p", "time");
+        const range = createElement("bdi", "", formatTime(stop));
+        range.dir = "ltr";
+        time.append(range);
+        const link = createElement("a", "", "פתיחה ב-Google Maps");
+        link.href = "https://www.google.com/maps/search/?api=1&query=" + place.lat + "," + place.lng;
+        const item = document.createElement("li");
+        item.append(
+          time,
+          createElement("h3", "", (index + 1) + ". " + place.name),
+          createElement("p", "", stop.reason),
+          createElement("p", "", kidsText(place)),
+          link
+        );
+        list.append(item);
+      });
+      file.body.append(createElement("h2", "", "יום " + (dayIndex + 1) + (title ? ": " + title : "")), list);
+    });
+    file.body.append(createElement("p", "note", "כדאי לבדוק שעות פתיחה לפני שיוצאים."));
+    return "<!DOCTYPE html>\n" + file.documentElement.outerHTML;
+  }
+
+  function savePlan() {
+    showError($("planSaveError"), "");
+    try {
+      const url = URL.createObjectURL(new Blob([buildPlanFile()], { type: "text/html;charset=utf-8" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "מסלול-תל-אביב.html";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      console.error(error);
+      showError($("planSaveError"), TEXT.saveFailed);
+    }
+  }
+
+  function formatTime(stop) {
+    return stop.end ? stop.start + "–" + stop.end : stop.start;
+  }
+
   function showPlanDay(day) {
     state.planDay = day;
     clearSelection();
@@ -822,7 +893,7 @@
       button.type = "button";
       button.dataset.place = place.id;
       const time = createElement("span", "stop-time");
-      const range = createElement("bdi", "", stop.end ? stop.start + "–" + stop.end : stop.start);
+      const range = createElement("bdi", "", formatTime(stop));
       range.dir = "ltr";
       time.append(range);
       button.append(
@@ -852,6 +923,7 @@
   $("askForm").addEventListener("submit", submitQuestion);
   $("planToggle").addEventListener("click", () => togglePlanForm($("planForm").hidden));
   $("planForm").addEventListener("submit", submitPlan);
+  $("planSave").addEventListener("click", savePlan);
   $("planClose").addEventListener("click", () => {
     closePlan();
     $("planReopen").focus();
