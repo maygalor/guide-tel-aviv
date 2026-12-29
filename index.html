@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>מדריך טיולים חכם לתל אביב</title>
+  <meta name="description" content="מפה של תל אביב עם 12 מקומות מומלצים ומדריך שעונה על שאלות.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314305c'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23ffc928'/%3E%3Cpath d='M4 22q4-3 8 0t8 0 8 0v6H4z' fill='%2312a5a8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="app" id="app">
+    <aside class="panel" id="panel">
+      <header>
+        <h1>מדריך טיולים חכם לתל אביב</h1>
+        <p class="intro">בחרו מקום או שאלו את המדריך, והמפה תגיע אליו.</p>
+      </header>
+
+      <section id="chat" aria-label="שאלות למדריך">
+        <div class="answer" id="answer" aria-live="polite">
+          <p class="answer-question" id="answerQuestion" hidden></p>
+          <p class="answer-text" id="answerText">שלום! ספרו לי מה מתחשק לכם, ואמצא לכם מקום.</p>
+        </div>
+
+        <form class="ask" id="askForm">
+          <label class="visually-hidden" for="question">שאלה למדריך</label>
+          <input id="question" type="text" maxlength="500" autocomplete="off" placeholder="לאן כדאי ללכת עם ילדים?">
+          <button class="btn" id="askButton" type="submit">שאלו</button>
+        </form>
+        <p class="error" id="chatError" role="alert" hidden></p>
+      </section>
+
+      <div class="notice" id="chatMissing" hidden>
+        <p>חסר המפתח לצ'אט, ולכן אי אפשר עדיין לשאול את המדריך.</p>
+        <button class="btn" type="button" data-open-setup>הוספת מפתח לצ'אט</button>
+      </div>
+
+      <div class="filters" id="filters" role="group" aria-label="סינון מקומות">
+        <button type="button" data-filter="all" aria-pressed="true">הכול</button>
+        <button type="button" data-filter="food" aria-pressed="false">אוכל</button>
+        <button type="button" data-filter="beach" aria-pressed="false">חופים</button>
+        <button type="button" data-filter="culture" aria-pressed="false">תרבות</button>
+      </div>
+
+      <ul class="places" id="places" aria-label="רשימת המקומות"></ul>
+
+      <button class="link-button" type="button" data-open-setup>החלפת מפתחות</button>
+    </aside>
+
+    <main class="map-area" aria-label="מפת תל אביב">
+      <div id="map"></div>
+      <div class="map-message" id="mapMessage" role="status" hidden>
+        <p id="mapMessageText"></p>
+        <button class="btn" id="mapMessageButton" type="button" hidden></button>
+      </div>
+    </main>
+  </div>
+
+  <div class="setup" id="setup" role="dialog" aria-modal="true" aria-labelledby="setupTitle" hidden>
+    <div class="setup-card">
+      <svg class="setup-art" viewBox="0 0 480 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <rect width="480" height="150" fill="#14305c"/>
+        <circle cx="112" cy="76" r="34" fill="#ffc928"/>
+        <g fill="#ffffff">
+          <path d="M214 136V72h34a14 14 0 0 1 14 14v50z"/>
+          <path d="M268 136V44h40v92z"/>
+          <path d="M314 136V82h46v54z"/>
+          <path d="M366 136V60h26a16 16 0 0 1 16 16v60z"/>
+          <path d="M414 136V90h66v46z"/>
+        </g>
+        <g fill="#14305c">
+          <path d="M214 82h38v5h-38zM214 95h40v5h-40zM214 108h40v5h-40z"/>
+          <path d="M276 54h8v8h-8zM292 54h8v8h-8zM276 70h8v8h-8zM292 70h8v8h-8zM276 86h8v8h-8zM292 86h8v8h-8zM276 102h8v8h-8zM292 102h8v8h-8z"/>
+          <path d="M322 92h30v5h-30zM322 105h30v5h-30z"/>
+          <path d="M366 72h32v5h-32zM366 86h34v5h-34zM366 100h34v5h-34z"/>
+          <path d="M424 100h10v8h-10zM442 100h10v8h-10zM460 100h10v8h-10z"/>
+        </g>
+        <path d="M0 122q15-9 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0v28H0z" fill="#12a5a8"/>
+        <path d="M0 136q15-7 30 0t30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0 30 0v14H0z" fill="#0b7f85"/>
+      </svg>
+
+      <form class="setup-form" id="setupForm" novalidate>
+        <h2 id="setupTitle">ברוכים הבאים</h2>
+        <p class="setup-lead">מדביקים שני מפתחות ומתחילים</p>
+
+        <div class="field">
+          <label for="mapsKey">מפתח למפה</label>
+          <div class="field-row">
+            <input id="mapsKey" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="mapsKeyError">
+            <a class="btn btn-outline" href="https://developers.google.com/maps/demo-key" target="_blank" rel="noopener" aria-label="להביא מפתח למפה (נפתח בלשונית חדשה)">להביא מפתח</a>
+          </div>
+          <p class="error" id="mapsKeyError" role="alert" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="geminiKey">מפתח לצ'אט</label>
+          <div class="field-row">
+            <input id="geminiKey" type="text" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="geminiKeyError">
+            <a class="btn btn-outline" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" aria-label="להביא מפתח לצ'אט (נפתח בלשונית חדשה)">להביא מפתח</a>
+          </div>
+          <p class="error" id="geminiKeyError" role="alert" hidden></p>
+        </div>
+
+        <p class="error" id="setupError" role="alert" hidden></p>
+        <button class="btn btn-big" type="submit">מתחילים</button>
+        <button class="link-button" id="setupClose" type="button" hidden>חזרה בלי לשנות</button>
+        <p class="setup-note">המפתחות נשמרים רק בדפדפן הזה.</p>
+      </form>
+    </div>
+  </div>
+
+  <noscript>כדי להשתמש במדריך צריך להפעיל JavaScript בדפדפן.</noscript>
+  <script src="script.js"></script>
+</body>
+</html>
