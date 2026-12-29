@@ -20,7 +20,9 @@
 
   const CATEGORY_NAMES = { food: "אוכל", beach: "חופים", culture: "תרבות" };
   const STORAGE = { maps: "tlv-guide-maps-key", gemini: "tlv-guide-gemini-key" };
-  const TEL_AVIV = { lat: 32.0802, lng: 34.7760 };
+  const TEL_AVIV = { lat: 32.0806, lng: 34.7760 };
+  // גבולות המפה: תל אביב-יפו עם מעט ים ממערב
+  const CITY_BOUNDS = { north: 32.150, south: 32.025, west: 34.715, east: 34.855 };
   const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
   // המודל הראשי מתבקש לחשוב בקצרה. אם הוא לא עונה בזמן, עוברים לגיבוי
   const MAIN_MODEL = { name: "gemini-3.8-flash", thinking: { thinkingLevel: "LOW" } };
@@ -432,6 +434,8 @@
       center: TEL_AVIV,
       zoom: 13,
       mapId: "DEMO_MAP_ID",
+      restriction: { latLngBounds: CITY_BOUNDS, strictBounds: false },
+      minZoom: $("map").clientHeight >= 500 ? 13 : 12,
       clickableIcons: false,
       gestureHandling: "greedy",
       mapTypeControl: false,
